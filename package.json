@@ -1,0 +1,36 @@
+{
+  "name": "hyperslides-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm run build -w @hyperslides/core && npm run build -w @hyperslides/pptx && npm run build -w @hyperslides/studio && npm run build -w hyperslides",
+    "typecheck": "npm run build -w @hyperslides/core && npm run typecheck -w @hyperslides/core && npm run build -w @hyperslides/pptx && npm run typecheck -w @hyperslides/pptx && npm run typecheck -w @hyperslides/studio && npm run typecheck -w hyperslides",
+    "test": "npm run build && vitest run && npm run test:skills",
+    "test:skills": "node --test scripts/lint-skills.test.mjs",
+    "lint:skills": "node scripts/lint-skills.mjs",
+    "skills:list": "npx --yes skills add . --list",
+    "cli": "node packages/cli/dist/bin.js",
+    "dev": "npm run dev -w @hyperslides/studio",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^5.0.2",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.4",
+    "vitest": "^3.2.4"
+  }
+}

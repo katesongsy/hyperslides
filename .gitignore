@@ -1,0 +1,8 @@
+node_modules/
+dist/
+**/dist/
+coverage/
+.DS_Store
+*.log
+.pi-subagents/
+.tmp/

@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "id": "principles",
+  "name": "Principles",
+  "background": { "color": "171717" },
+  "elements": [
+    {
+      "id": "kicker",
+      "type": "text",
+      "x": 0.8,
+      "y": 0.55,
+      "w": 3,
+      "h": 0.4,
+      "text": "THE PROJECT IS THE SOURCE",
+      "style": { "fontSize": 12, "bold": true, "color": "AFA5FF" }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "x": 0.8,
+      "y": 1.1,
+      "w": 8.4,
+      "h": 0.8,
+      "text": "Four surfaces. One deck.",
+      "style": {
+        "fontFamily": "Aptos Display",
+        "fontSize": 30,
+        "bold": true,
+        "color": "FFFFFF"
+      }
+    },
+    {
+      "id": "card-1",
+      "type": "shape",
+      "shape": "rounded-rectangle",
+      "x": 0.8,
+      "y": 2.35,
+      "w": 2.7,
+      "h": 2.65,
+      "fill": "262626",
+      "line": { "color": "444444", "width": 1 },
+      "decorative": true
+    },
+    {
+      "id": "card-1-text",
+      "type": "text",
+      "x": 1.1,
+      "y": 2.7,
+      "w": 2.1,
+      "h": 1.7,
+      "text": "01\nAgent\n\nStructure and story",
+      "style": { "fontSize": 18, "bold": true, "color": "FFFFFF" },
+      "allowOverlap": true
+    },
+    {
+      "id": "card-2",
+      "type": "shape",
+      "shape": "rounded-rectangle",
+      "x": 3.75,
+      "y": 2.35,
+      "w": 2.7,
+      "h": 2.65,
+      "fill": "262626",
+      "line": { "color": "444444", "width": 1 },
+      "decorative": true
+    },
+    {
+      "id": "card-2-text",
+      "type": "text",
+      "x": 4.05,
+      "y": 2.7,
+      "w": 2.1,
+      "h": 1.7,
+      "text": "02\nStudio\n\nDirect visual edits",
+      "style": { "fontSize": 18, "bold": true, "color": "FFFFFF" },
+      "allowOverlap": true
+    },
+    {
+      "id": "card-3",
+      "type": "shape",
+      "shape": "rounded-rectangle",
+      "x": 6.7,
+      "y": 2.35,
+      "w": 2.7,
+      "h": 2.65,
+      "fill": "262626",
+      "line": { "color": "444444", "width": 1 },
+      "decorative": true
+    },
+    {
+      "id": "card-3-text",
+      "type": "text",
+      "x": 7,
+      "y": 2.7,
+      "w": 2.1,
+      "h": 1.7,
+      "text": "03\nCLI\n\nChecks and automation",
+      "style": { "fontSize": 18, "bold": true, "color": "FFFFFF" },
+      "allowOverlap": true
+    },
+    {
+      "id": "card-4",
+      "type": "shape",
+      "shape": "rounded-rectangle",
+      "x": 9.65,
+      "y": 2.35,
+      "w": 2.7,
+      "h": 2.65,
+      "fill": "6558D3",
+      "line": { "color": "6558D3", "width": 1 },
+      "decorative": true
+    },
+    {
+      "id": "card-4-text",
+      "type": "text",
+      "x": 9.95,
+      "y": 2.7,
+      "w": 2.1,
+      "h": 1.7,
+      "text": "04\nPowerPoint\n\nNative, editable output",
+      "style": { "fontSize": 18, "bold": true, "color": "FFFFFF" },
+      "allowOverlap": true
+    },
+    {
+      "id": "footer",
+      "type": "text",
+      "x": 0.8,
+      "y": 6.45,
+      "w": 7.8,
+      "h": 0.35,
+      "text": "No screenshot export. No hidden document model.",
+      "style": { "fontSize": 14, "color": "A0A0A0" }
+    }
+  ]
+}

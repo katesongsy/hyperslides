@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "id": "title",
+  "name": "Title",
+  "background": { "color": "F4F1EA" },
+  "elements": [
+    {
+      "id": "eyebrow",
+      "type": "text",
+      "x": 0.9,
+      "y": 0.7,
+      "w": 4.5,
+      "h": 0.35,
+      "text": "HYPERSLIDES / EDITABLE BY DESIGN",
+      "style": { "fontSize": 12, "bold": true, "color": "6558D3" }
+    },
+    {
+      "id": "headline",
+      "type": "text",
+      "x": 0.9,
+      "y": 1.45,
+      "w": 8.5,
+      "h": 2.05,
+      "text": "A presentation that stays editable",
+      "style": {
+        "fontFamily": "Aptos Display",
+        "fontSize": 38,
+        "bold": true,
+        "color": "171717",
+        "verticalAlign": "middle"
+      }
+    },
+    {
+      "id": "subhead",
+      "type": "text",
+      "x": 0.95,
+      "y": 4.05,
+      "w": 6.7,
+      "h": 0.85,
+      "text": "One source for agents, Studio, checks, and native PowerPoint export.",
+      "style": { "fontSize": 20, "color": "515151" }
+    },
+    {
+      "id": "accent",
+      "type": "shape",
+      "shape": "rounded-rectangle",
+      "x": 10.45,
+      "y": 0.65,
+      "w": 1.95,
+      "h": 5.95,
+      "fill": "6558D3",
+      "line": { "color": "6558D3", "width": 0 },
+      "decorative": true
+    },
+    {
+      "id": "page",
+      "type": "text",
+      "x": 11.15,
+      "y": 5.72,
+      "w": 0.6,
+      "h": 0.35,
+      "text": "01",
+      "style": {
+        "fontSize": 12,
+        "bold": true,
+        "color": "FFFFFF",
+        "align": "center"
+      },
+      "allowOverlap": true
+    }
+  ]
+}

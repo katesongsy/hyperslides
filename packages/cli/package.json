@@ -1,0 +1,25 @@
+{
+  "name": "hyperslides",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "bin": {
+    "hyperslides": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-studio.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@hyperslides/core": "0.1.0",
+    "@hyperslides/pptx": "0.1.0",
+    "chokidar": "^4.0.3",
+    "commander": "^14.0.0",
+    "express": "^5.1.0",
+    "open": "^10.2.0"
+  }
+}

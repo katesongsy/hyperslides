@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "starter-deck",
+  "title": "A presentation that stays editable",
+  "layout": { "width": 13.333, "height": 7.5 },
+  "theme": {
+    "fonts": { "heading": "Aptos Display", "body": "Aptos" },
+    "colors": { "background": "F4F1EA", "text": "171717", "accent": "6558D3" }
+  },
+  "slides": [
+    { "id": "title", "source": "slides/title.json" },
+    { "id": "principles", "source": "slides/principles.json" }
+  ]
+}

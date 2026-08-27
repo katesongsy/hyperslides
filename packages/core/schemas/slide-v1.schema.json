@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hyperslides.dev/schemas/slide-v1.schema.json",
+  "title": "HyperSlides slide v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "name", "elements"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/id" },
+    "name": { "type": "string", "minLength": 1 },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color"],
+      "properties": { "color": { "$ref": "#/$defs/color" } }
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/text" },
+          { "$ref": "#/$defs/shape" },
+          { "$ref": "#/$defs/image" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$" },
+    "color": { "type": "string", "pattern": "^[0-9A-Fa-f]{6}$" },
+    "common": {
+      "type": "object",
+      "required": ["id", "type", "x", "y", "w", "h"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "type": "string" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number", "exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 },
+        "rotation": { "type": "number" },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "locked": { "type": "boolean" },
+        "decorative": { "type": "boolean" },
+        "allowOverlap": { "type": "boolean" }
+      }
+    },
+    "text": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "type", "x", "y", "w", "h", "text"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "type": { "const": "text" },
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "w": { "type": "number", "exclusiveMinimum": 0 },
+            "h": { "type": "number", "exclusiveMinimum": 0 },
+            "rotation": { "type": "number" },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "locked": { "type": "boolean" },
+            "decorative": { "type": "boolean" },
+            "allowOverlap": { "type": "boolean" },
+            "text": { "type": "string" },
+            "style": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "fontFamily": { "type": "string" },
+                "fontSize": { "type": "number", "exclusiveMinimum": 0 },
+                "color": { "$ref": "#/$defs/color" },
+                "bold": { "type": "boolean" },
+                "italic": { "type": "boolean" },
+                "align": { "enum": ["left", "center", "right"] },
+                "verticalAlign": { "enum": ["top", "middle", "bottom"] },
+                "margin": { "type": "number", "minimum": 0 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shape": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "type", "x", "y", "w", "h", "shape"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "type": { "const": "shape" },
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "w": { "type": "number", "exclusiveMinimum": 0 },
+            "h": { "type": "number", "exclusiveMinimum": 0 },
+            "rotation": { "type": "number" },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "locked": { "type": "boolean" },
+            "decorative": { "type": "boolean" },
+            "allowOverlap": { "type": "boolean" },
+            "shape": {
+              "enum": ["rectangle", "rounded-rectangle", "ellipse", "line"]
+            },
+            "fill": { "$ref": "#/$defs/color" },
+            "line": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "color": { "$ref": "#/$defs/color" },
+                "width": { "type": "number", "minimum": 0 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "image": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "type", "x", "y", "w", "h", "src"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "type": { "const": "image" },
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "w": { "type": "number", "exclusiveMinimum": 0 },
+            "h": { "type": "number", "exclusiveMinimum": 0 },
+            "rotation": { "type": "number" },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "locked": { "type": "boolean" },
+            "decorative": { "type": "boolean" },
+            "allowOverlap": { "type": "boolean" },
+            "src": {
+              "type": "string",
+              "minLength": 1,
+              "not": { "pattern": "(^/|(^|/)\\.\\.(/|$)|^[A-Za-z]:)" }
+            },
+            "fit": {
+              "enum": ["contain", "cover", "stretch"],
+              "default": "contain"
+            },
+            "alt": { "type": "string" }
+          }
+        }
+      ]
+    }
+  }
+}
