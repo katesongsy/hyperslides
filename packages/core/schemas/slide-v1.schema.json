@@ -29,6 +29,17 @@
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$" },
     "color": { "type": "string", "pattern": "^[0-9A-Fa-f]{6}$" },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "not": { "pattern": "(^[\\\\/]|(^|[\\\\/])\\.\\.([\\\\/]|$)|^[A-Za-z]:)" }
+    },
+    "imagePath": {
+      "allOf": [
+        { "$ref": "#/$defs/path" },
+        { "pattern": "\\.(?:[Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg]|[Ss][Vv][Gg])$" }
+      ]
+    },
     "common": {
       "type": "object",
       "required": ["id", "type", "x", "y", "w", "h"],
@@ -138,11 +149,7 @@
             "locked": { "type": "boolean" },
             "decorative": { "type": "boolean" },
             "allowOverlap": { "type": "boolean" },
-            "src": {
-              "type": "string",
-              "minLength": 1,
-              "not": { "pattern": "(^/|(^|/)\\.\\.(/|$)|^[A-Za-z]:)" }
-            },
+            "src": { "$ref": "#/$defs/imagePath" },
             "fit": {
               "enum": ["contain", "cover", "stretch"],
               "default": "contain"

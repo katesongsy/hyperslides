@@ -84,6 +84,10 @@ header {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+.header-actions button {
+  white-space: nowrap;
 }
 .save-status {
   color: #747068;
@@ -169,8 +173,19 @@ main {
   border-bottom: 1px solid #d4d1c8;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 14px;
+  gap: 10px;
+  padding: 7px 14px;
+  overflow-x: auto;
+}
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.history-controls {
+  padding-right: 10px;
+  border-right: 1px solid #d4d1c8;
 }
 .toolbar button {
   padding: 6px 9px;
@@ -180,6 +195,7 @@ main {
   color: #89857c;
   font-size: 10px;
   margin-left: auto;
+  white-space: nowrap;
 }
 .canvas-wrap {
   display: grid;
@@ -209,6 +225,9 @@ main {
   outline: 1.5px solid #6558d3;
   outline-offset: 2px;
   z-index: 999 !important;
+}
+.element-frame.bound {
+  cursor: not-allowed;
 }
 .text-element {
   width: 100%;
@@ -306,6 +325,15 @@ main {
   text-transform: none;
   letter-spacing: 0;
 }
+.binding-note {
+  margin: -4px 0 2px;
+  padding: 7px 9px;
+  border: 1px solid #ead7a8;
+  border-radius: 6px;
+  background: #fff7df;
+  color: #775a13;
+  font-size: 11px;
+}
 .fields input[type="color"] {
   height: 34px;
   padding: 3px;
@@ -378,5 +406,23 @@ main {
   }
   header {
     grid-column: 1 / 3;
+    gap: 10px;
+  }
+  .header-actions {
+    overflow-x: auto;
+  }
+  .save-status {
+    max-width: 220px;
+  }
+  main {
+    grid-template-rows: auto 1fr auto;
+  }
+  .toolbar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .toolbar span {
+    margin-left: 0;
+    flex-basis: 100%;
   }
 }

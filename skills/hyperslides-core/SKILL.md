@@ -21,7 +21,7 @@ Read [the project format](references/project-format.md) before editing source.
 - Element array order is back-to-front z-order.
 - Colors are six hexadecimal digits without `#`.
 - Asset and slide paths are project-relative and must not contain absolute paths or `..` traversal.
-- Unknown fields and unknown element types are errors under `schemaVersion: 1`.
+- Unknown fields and unknown element types are errors. New source should be schema v2; v1 is read and preserved on compatible writes until explicit migration.
 
 ## Supported native lowering
 
@@ -43,11 +43,11 @@ Never silently replace unsupported content with a full-slide bitmap. Ask to simp
 - Use `allowOverlap: true` only for intentional layering. Mark purely visual layers `decorative: true`.
 - Give meaningful images `alt`; mark decorative images explicitly.
 - Keep text at 12pt or larger unless the user knowingly accepts the warning.
-- Prefer theme colors and fonts over repeated inline overrides when the choice is deck-wide.
+- Prefer v2 theme roles and declared variables over repeated inline overrides when the choice is deck-wide.
 - When Studio and another process may edit the same slide, use the preview API's typed operations and expected revision. On conflict, reload rather than overwriting.
 
 ## Validation
 
-Run the CLI checker after changing source. Errors include malformed schema, identity mismatches, duplicate IDs, out-of-bounds elements, and missing assets. Warnings include unintended overlap, small text, and missing image alt text.
+Run the CLI checker after changing source. Errors include malformed schema, identity mismatches, duplicate IDs, out-of-bounds elements, and missing assets. Warnings include unintended overlap, small text, missing image alt text, and conservative statically provable contrast failures.
 
 Export performs an additional OOXML pass: required ZIP parts, XML syntax, internal relationships, slide count, and exact per-slide native text, shape, and image object counts. This proves structure and editability signals, not pixel fidelity.

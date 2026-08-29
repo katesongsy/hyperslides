@@ -21,7 +21,7 @@
 - Type hierarchy is consistent.
 - Body copy is legible at presentation distance.
 - Lines are short enough to scan quickly.
-- Contrast is sufficient.
+- Contrast is sufficient; treat automated contrast as conservative and manually review complex backgrounds.
 - Accent color is used deliberately rather than everywhere.
 
 ## Editability and accessibility
@@ -29,7 +29,7 @@
 - Text and simple diagrams use native objects.
 - Images have useful alt text or are marked decorative.
 - No slide is silently flattened into a screenshot.
-- Unsupported features are disclosed rather than simulated invisibly.
+- Unsupported features, template registry needs, or interactive fragment/branch behavior are disclosed rather than simulated invisibly.
 
 ## Delivery
 

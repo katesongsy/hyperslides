@@ -8,32 +8,40 @@ The installed command name is `hyperslides`. In this monorepo, replace it with `
 hyperslides init [directory] [--name <title>] [--layout wide|standard] [--json]
 ```
 
-Defaults: directory `my-deck`, layout `wide`.
+Creates schema v2 project files and `hyperslides.intent.json`. Defaults: directory `my-deck`, layout `wide`.
 
 ## Check
 
 ```bash
-hyperslides check [directory] [--strict] [--json]
+hyperslides check [directory] [--strict] [--variables <file>] [--json]
 ```
 
-Defaults to the current directory. Errors exit non-zero. `--strict` also makes warnings exit non-zero. JSON mode returns an envelope with counts and structured diagnostics.
+Errors exit non-zero. `--strict` also makes warnings fail. `--variables` resolves one schema v2 override file against the manifest declarations.
+
+## Migrate
+
+```bash
+hyperslides migrate [directory] [--json]
+```
+
+Explicitly upgrades readable v1/mixed projects to schema v2. Migration validates first, writes slides before the manifest, reports changed files, and changes revisions.
 
 ## Preview
 
 ```bash
-hyperslides preview [directory] [--host <host>] [--port <port>] [--no-open]
+hyperslides preview [directory] [--host <host>] [--port <port>] [--variables <file>] [--no-open]
 ```
 
-Defaults: current directory, host `127.0.0.1`, port `4100`, browser opening enabled. The process stays alive until interrupted. Studio reads and writes the same slide JSON through revision-checked operations.
+Studio reads resolved literals and writes revision-checked operations. The API exposes source/resolution revisions, binding paths, advisory preflight, authoritative inverse operations for undo/redo, and agent context data.
 
 ## Export
 
 ```bash
-hyperslides export [directory] [-o <file>] [--overwrite] [--json]
+hyperslides export [directory] [-o <file>] [--overwrite] [--variables <file>] [--json]
 ```
 
-The default output is `renders/<deck-id>.pptx` inside the project. Existing output requires `--overwrite`. Export runs checks and refuses errors before creating the PPTX.
+Default output is `renders/<deck-id>.pptx`. Export resolves once, runs checks and refuses errors, then passes that exact resolved snapshot to PPTX generation. Existing output requires `--overwrite`.
 
 ## Verification boundary
 
-The exporter verifies the OOXML package and native object counts. It does not run LibreOffice or Microsoft PowerPoint automatically.
+The exporter verifies OOXML package structure and native object counts. It does not run LibreOffice or Microsoft PowerPoint automatically, and does not support template registry, fragments, conditionals, or matrix exports.

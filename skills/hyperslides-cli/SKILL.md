@@ -3,7 +3,7 @@ name: hyperslides-cli
 description: >
   Use the HyperSlides CLI workflow for scaffolding, validating, visually previewing, and exporting
   editable PPTX projects. Covers init, check, preview, export, JSON output, strict mode, overwrite
-  behavior, command resolution in the monorepo, and output verification. Also use for CLI failures.
+  behavior, variables, migrate, command resolution in the monorepo, pack smoke, and output verification. Also use for CLI failures.
 license: Apache-2.0
 ---
 
@@ -24,7 +24,7 @@ Do not claim the npm CLI is currently available as a standalone public package. 
 
 ```bash
 npm run cli -- init my-deck --name "My Deck" --layout wide
-npm run cli -- check my-deck
+npm run cli -- check my-deck --strict
 npm run cli -- preview my-deck --no-open
 npm run cli -- export my-deck
 ```
@@ -33,9 +33,10 @@ npm run cli -- export my-deck
 2. **Author** the manifest and slide JSON using `/hyperslides-core`.
 3. **Check** after structural edits. Use `--json` for automation and `--strict` when warnings must fail.
 4. **Preview** in Studio for visual edits and review. Keep the process alive until review is finished.
-5. **Check again**, then export. Export already blocks checker errors.
-6. **Verify** the output exists, is non-empty, and reports successful OOXML verification.
-7. For a release-quality claim, open the file in current Microsoft PowerPoint. The CLI does not prove pixel fidelity or absence of application-specific repair warnings.
+5. **Migrate explicitly** with `hyperslides migrate` before using v2-only variables or bindings on old projects.
+6. **Check again**, then export. Export already blocks checker errors.
+7. **Verify** the output exists, is non-empty, and reports successful OOXML verification.
+8. For a release-quality claim, open the file in current Microsoft PowerPoint. The CLI does not prove pixel fidelity or absence of application-specific repair warnings.
 
 ## Failure rules
 

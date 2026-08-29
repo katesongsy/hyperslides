@@ -1,22 +1,35 @@
 {
   "name": "hyperslides",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
-    "hyperslides": "./dist/bin.js"
+    "hyperslides": "dist/bin.js"
   },
   "files": [
     "dist",
-    "templates"
+    "!dist/**/*.map",
+    "!dist/**/*.tsbuildinfo",
+    "!dist/**/*.test.*",
+    "templates",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/copy-studio.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepack": "npm run build -w @hyperslides/core && npm run build -w @hyperslides/pptx && npm run build -w @hyperslides/studio && npm run build"
   },
   "dependencies": {
-    "@hyperslides/core": "0.1.0",
-    "@hyperslides/pptx": "0.1.0",
+    "@hyperslides/core": "0.1.1",
+    "@hyperslides/pptx": "0.1.1",
     "chokidar": "^4.0.3",
     "commander": "^14.0.0",
     "express": "^5.1.0",

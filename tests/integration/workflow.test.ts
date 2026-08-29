@@ -1,17 +1,34 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { applyOperations, loadProject } from "@hyperslides/core/node";
-import { checkProject } from "@hyperslides/core";
+import { checkProject, resolveProject } from "@hyperslides/core";
 import { exportProject } from "@hyperslides/pptx";
 import { initProject } from "../../packages/cli/dist/init.js";
 
 it("runs init → edit → check → export", async () => {
   const parent = await mkdtemp(join(tmpdir(), "hyperslides-flow-"));
   const root = join(parent, "customer-story");
-  await initProject(root, { name: "Customer Story" });
+  const init = await initProject(root, { name: "Customer Story" });
+  expect(init.intent).toBe("hyperslides.intent.json");
+  expect(
+    JSON.parse(await readFile(join(root, "hyperslides.json"), "utf8"))
+      .schemaVersion,
+  ).toBe(2);
+  expect(
+    JSON.parse(await readFile(join(root, "hyperslides.intent.json"), "utf8"))
+      .deckId,
+  ).toBe("customer-story");
   let project = await loadProject(root);
+  const revisionBeforeIntent = project.revision;
+  await writeFile(
+    join(root, "hyperslides.intent.json"),
+    JSON.stringify({ changed: true }),
+  );
+  expect((await loadProject(root)).revision).toBe(revisionBeforeIntent);
+  await rm(join(root, "hyperslides.intent.json"));
+  expect((await loadProject(root)).revision).toBe(revisionBeforeIntent);
   const title = project.slides.find((slide) => slide.id === "title")!;
   const saved = await applyOperations(
     root,
@@ -27,10 +44,14 @@ it("runs init → edit → check → export", async () => {
     ).text,
   ).toBe("A changed title");
   project = await loadProject(root);
-  const report = await checkProject(project);
+  const resolved = resolveProject(project);
+  const report = await checkProject(resolved);
   expect(report.errors).toBe(0);
+  expect(
+    report.diagnostics.filter((item) => item.code === "text.contrast-minimum"),
+  ).toEqual([]);
   const result = await exportProject(
-    project,
+    resolved,
     join(root, "renders", "customer-story.pptx"),
   );
   expect(result.verification.valid).toBe(true);
@@ -43,10 +64,14 @@ it("runs standard-layout init → check → export without out-of-bounds element
   await initProject(root, { name: "Standard Deck", layout: "standard" });
   const project = await loadProject(root);
   expect(project.manifest.layout).toEqual({ width: 10, height: 7.5 });
-  const report = await checkProject(project);
+  const resolved = resolveProject(project);
+  const report = await checkProject(resolved);
   expect(report.errors).toBe(0);
+  expect(
+    report.diagnostics.filter((item) => item.code === "text.contrast-minimum"),
+  ).toEqual([]);
   const result = await exportProject(
-    project,
+    resolved,
     join(root, "renders", "standard-deck.pptx"),
   );
   expect(result.verification.valid).toBe(true);

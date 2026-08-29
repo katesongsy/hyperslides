@@ -1,8 +1,8 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "principles",
   "name": "Principles",
-  "background": { "color": "171717" },
+  "background": { "color": { "role": "text" } },
   "elements": [
     {
       "id": "kicker",
@@ -23,7 +23,7 @@
       "h": 0.8,
       "text": "Four surfaces. One deck.",
       "style": {
-        "fontFamily": "Aptos Display",
+        "fontFamily": { "role": "heading" },
         "fontSize": 30,
         "bold": true,
         "color": "FFFFFF"
@@ -106,8 +106,8 @@
       "y": 2.35,
       "w": 2.7,
       "h": 2.65,
-      "fill": "6558D3",
-      "line": { "color": "6558D3", "width": 1 },
+      "fill": { "role": "accent" },
+      "line": { "color": { "role": "accent" }, "width": 1 },
       "decorative": true
     },
     {

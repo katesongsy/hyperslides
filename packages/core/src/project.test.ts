@@ -2,7 +2,9 @@ import {
   mkdtemp,
   mkdir,
   readFile,
+  readdir,
   rename,
+  rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
@@ -12,7 +14,10 @@ import { expect, it } from "vitest";
 import {
   applyOperations,
   loadProject,
+  migrateProject,
+  preflightOperations,
   ProjectIdentityError,
+  ProjectValidationError,
   resolveExistingInside,
   RevisionConflictError,
   saveSlide,
@@ -200,4 +205,223 @@ it("rejects a slide parent redirected outside after an earlier load", async () =
   expect(
     JSON.parse(await readFile(join(outside, "one.json"), "utf8")).name,
   ).toBe("One");
+});
+
+it("loads v1 as canonical v2 but preserves schemaVersion 1 on representable writes", async () => {
+  const root = await fixture();
+  const before = await loadProject(root);
+  expect(before.manifest.schemaVersion).toBe(2);
+  expect(before.sourceVersions).toEqual({ manifest: 1, slides: { one: 1 } });
+  await saveSlide(
+    root,
+    "one",
+    { ...before.slides[0]!, name: "Still V1" },
+    before.slideRevisions.one!,
+  );
+  const persisted = JSON.parse(
+    await readFile(join(root, "slides/one.json"), "utf8"),
+  );
+  expect(persisted.schemaVersion).toBe(1);
+  expect(persisted.name).toBe("Still V1");
+});
+
+it("rejects non-v1-representable writes and reports migration-required preflight", async () => {
+  const root = await fixture();
+  const before = await loadProject(root);
+  const operation = {
+    type: "set-text-style",
+    elementId: "title",
+    style: { color: { role: "accent" } },
+  };
+  await expect(
+    applyOperations(root, "one", [operation], before.slideRevisions.one!),
+  ).rejects.toMatchObject({ code: "schema.migration-required" });
+  await expect(
+    preflightOperations(root, "one", [operation], before.slideRevisions.one!),
+  ).resolves.toMatchObject({
+    applicable: false,
+    issues: [{ code: "schema.migration-required" }],
+  });
+});
+
+it("checks stale revisions before preparing authoritative operations", async () => {
+  const root = await fixture();
+  const before = await loadProject(root);
+  await saveSlide(
+    root,
+    "one",
+    { ...before.slides[0]!, name: "External" },
+    before.slideRevisions.one!,
+  );
+  await expect(
+    applyOperations(
+      root,
+      "one",
+      [{ type: "set-text", elementId: "missing", text: "After" }],
+      before.slideRevisions.one!,
+    ),
+  ).rejects.toBeInstanceOf(RevisionConflictError);
+});
+
+it("rejects unresolved bindings before save, apply, or preflight persistence", async () => {
+  const root = await fixture();
+  await migrateProject(root);
+  const before = await loadProject(root);
+  const sourcePath = join(root, "slides/one.json");
+  const beforeBytes = await readFile(sourcePath, "utf8");
+  const beforeRevision = before.slideRevisions.one!;
+  const invalidSlide = {
+    ...before.slides[0]!,
+    elements: [
+      {
+        ...before.slides[0]!.elements[0]!,
+        type: "text" as const,
+        text: { variable: "missing" },
+      },
+    ],
+  };
+  await expect(
+    saveSlide(root, "one", invalidSlide, beforeRevision),
+  ).rejects.toMatchObject({ code: "project.resolution-invalid" });
+  await expect(
+    applyOperations(
+      root,
+      "one",
+      [
+        {
+          type: "set-text-style",
+          elementId: "title",
+          style: { fontSize: { variable: "missing" } },
+        },
+      ],
+      beforeRevision,
+    ),
+  ).rejects.toMatchObject({ code: "project.resolution-invalid" });
+  await expect(
+    preflightOperations(
+      root,
+      "one",
+      [
+        {
+          type: "set-text-style",
+          elementId: "title",
+          style: { fontSize: { variable: "missing" } },
+        },
+      ],
+      beforeRevision,
+    ),
+  ).resolves.toMatchObject({
+    applicable: false,
+    issues: [{ code: "project.resolution-invalid" }],
+    revision: beforeRevision,
+  });
+  expect(await readFile(sourcePath, "utf8")).toBe(beforeBytes);
+  expect((await loadProject(root)).slideRevisions.one).toBe(beforeRevision);
+});
+
+it("aligns v1 slide source path safety with runtime project-relative paths", async () => {
+  const root = await fixture();
+  const manifest = JSON.parse(
+    await readFile(join(root, "hyperslides.json"), "utf8"),
+  );
+  manifest.slides = [{ id: "one", source: "slides/foo..json" }];
+  await writeFile(join(root, "hyperslides.json"), JSON.stringify(manifest));
+  const slide = {
+    schemaVersion: 1,
+    id: "one",
+    name: "One",
+    elements: [],
+  };
+  await writeFile(join(root, "slides/foo..json"), JSON.stringify(slide));
+  await expect(loadProject(root)).resolves.toMatchObject({
+    slideSources: { one: "slides/foo..json" },
+  });
+
+  for (const unsafe of [
+    "../secret.json",
+    "slides/../secret.json",
+    "slides\\..\\secret.json",
+    "/tmp/secret.json",
+    "\\secret.json",
+    "C:\\secret.json",
+  ]) {
+    manifest.slides = [{ id: "one", source: unsafe }];
+    await writeFile(join(root, "hyperslides.json"), JSON.stringify(manifest));
+    await expect(loadProject(root), unsafe).rejects.toBeInstanceOf(
+      ProjectValidationError,
+    );
+  }
+});
+
+it("explicitly migrates all project files to v2 and is idempotent", async () => {
+  const root = await fixture();
+  const before = await loadProject(root);
+  const result = await migrateProject(root);
+  expect(result).toMatchObject({
+    changed: true,
+    schemaVersion: 2,
+    files: ["slides/one.json", "hyperslides.json"],
+  });
+  expect(result.revision).not.toBe(before.revision);
+  expect(
+    JSON.parse(await readFile(join(root, "hyperslides.json"), "utf8"))
+      .schemaVersion,
+  ).toBe(2);
+  expect(
+    JSON.parse(await readFile(join(root, "slides/one.json"), "utf8"))
+      .schemaVersion,
+  ).toBe(2);
+  expect(
+    (await readdir(root)).filter((name) =>
+      name.includes("hyperslides-migration"),
+    ),
+  ).toEqual([]);
+  await expect(migrateProject(root)).resolves.toMatchObject({
+    changed: false,
+    schemaVersion: 2,
+    files: [],
+  });
+});
+
+it("serializes concurrent migrations so only one writer changes files", async () => {
+  const root = await fixture();
+  const results = await Promise.allSettled([
+    migrateProject(root),
+    migrateProject(root),
+  ]);
+  expect(results.every((result) => result.status === "fulfilled")).toBe(true);
+  const fulfilled = results as PromiseFulfilledResult<
+    Awaited<ReturnType<typeof migrateProject>>
+  >[];
+  expect(fulfilled.map((result) => result.value.changed).sort()).toEqual([
+    false,
+    true,
+  ]);
+  expect(
+    JSON.parse(await readFile(join(root, "hyperslides.json"), "utf8"))
+      .schemaVersion,
+  ).toBe(2);
+});
+
+it("ignores workflow intent files for canonical project revisions", async () => {
+  const root = await fixture();
+  const before = await loadProject(root);
+  await writeFile(
+    join(root, "hyperslides.intent.json"),
+    JSON.stringify({
+      schemaVersion: 1,
+      deckId: "deck",
+      brief: { audience: null, objective: "Draft", tone: null },
+      progress: { status: "drafting", percent: 10, notes: "changed" },
+      slides: [{ id: "one", status: "review", notes: "workflow only" }],
+    }),
+  );
+  expect((await loadProject(root)).revision).toBe(before.revision);
+  await writeFile(
+    join(root, "hyperslides.intent.json"),
+    JSON.stringify({ edited: true }),
+  );
+  expect((await loadProject(root)).revision).toBe(before.revision);
+  await rm(join(root, "hyperslides.intent.json"));
+  expect((await loadProject(root)).revision).toBe(before.revision);
 });

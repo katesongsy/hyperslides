@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hyperslides.dev/schemas/variables-v2.schema.json",
+  "title": "HyperSlides variables override v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "variables"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "variables": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "number" },
+          { "type": "boolean" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$" }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hyperslides.dev/schemas/intent-v1.schema.json",
+  "title": "HyperSlides workflow intent v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "deckId", "brief", "progress", "slides"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "deckId": { "$ref": "#/$defs/id" },
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["audience", "objective", "tone"],
+      "properties": {
+        "audience": { "type": ["string", "null"] },
+        "objective": { "type": ["string", "null"] },
+        "tone": { "type": ["string", "null"] }
+      }
+    },
+    "progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "percent", "notes"],
+      "properties": {
+        "status": { "$ref": "#/$defs/status" },
+        "percent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "notes": { "type": ["string", "null"] }
+      }
+    },
+    "slides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "notes"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "status": { "$ref": "#/$defs/status" },
+          "notes": { "type": ["string", "null"] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$" },
+    "status": { "enum": ["planned", "drafting", "review", "ready", "blocked"] }
+  }
+}

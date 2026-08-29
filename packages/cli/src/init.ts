@@ -1,7 +1,19 @@
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deckManifestSchema, slideSchema } from "@hyperslides/core";
+import {
+  deckIntentV1Schema,
+  deckManifestSchema,
+  readManifest,
+  readSlide,
+  slideSchema,
+} from "@hyperslides/core";
+
+function literalNumber(value: number | { variable: string }): number {
+  if (typeof value !== "number")
+    throw new Error("Starter templates must use literal slide geometry");
+  return value;
+}
 
 function slug(value: string): string {
   return (
@@ -27,7 +39,9 @@ export async function initProject(
   await cp(template, target, { recursive: true });
   await mkdir(resolve(target, "renders"), { recursive: true });
   const manifestPath = resolve(target, "hyperslides.json");
-  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  const manifest = readManifest(
+    JSON.parse(await readFile(manifestPath, "utf8")),
+  ).document;
   manifest.title =
     options.name ?? (basename(target) === "." ? "My Deck" : basename(target));
   manifest.id = slug(manifest.title);
@@ -37,29 +51,45 @@ export async function initProject(
       : { width: 13.333, height: 7.5 };
   const parsed = deckManifestSchema.parse(manifest);
   await writeFile(manifestPath, `${JSON.stringify(parsed, null, 2)}\n`);
-  if (options.layout === "standard") {
-    const horizontalScale = 10 / 13.333;
-    await Promise.all(
-      parsed.slides.map(async (reference) => {
-        const slidePath = resolve(target, reference.source);
-        const source = slideSchema.parse(
-          JSON.parse(await readFile(slidePath, "utf8")),
-        );
-        const scaled = slideSchema.parse({
-          ...source,
-          elements: source.elements.map((element) => ({
-            ...element,
-            x: Math.round(element.x * horizontalScale * 1000) / 1000,
-            w: Math.round(element.w * horizontalScale * 1000) / 1000,
-          })),
-        });
-        await writeFile(slidePath, `${JSON.stringify(scaled, null, 2)}\n`);
-      }),
-    );
+
+  const intentPath = resolve(target, "hyperslides.intent.json");
+  const intent = deckIntentV1Schema.parse({
+    ...JSON.parse(await readFile(intentPath, "utf8")),
+    deckId: parsed.id,
+  });
+  const intentSlideIds = new Set(intent.slides.map((slide) => slide.id));
+  for (const reference of parsed.slides) {
+    if (!intentSlideIds.has(reference.id))
+      throw new Error(`Starter intent is missing slide id: ${reference.id}`);
   }
+  await writeFile(intentPath, `${JSON.stringify(intent, null, 2)}\n`);
+
+  const horizontalScale = options.layout === "standard" ? 10 / 13.333 : 1;
+  await Promise.all(
+    parsed.slides.map(async (reference) => {
+      const slidePath = resolve(target, reference.source);
+      const source = readSlide(
+        JSON.parse(await readFile(slidePath, "utf8")),
+      ).document;
+      const scaled = slideSchema.parse({
+        ...source,
+        elements: source.elements.map((element) => ({
+          ...element,
+          x:
+            Math.round(literalNumber(element.x) * horizontalScale * 1000) /
+            1000,
+          w:
+            Math.round(literalNumber(element.w) * horizontalScale * 1000) /
+            1000,
+        })),
+      });
+      await writeFile(slidePath, `${JSON.stringify(scaled, null, 2)}\n`);
+    }),
+  );
   return {
     directory: target,
     manifest: "hyperslides.json",
+    intent: "hyperslides.intent.json",
     slides: parsed.slides.map((item) => item.source),
   };
 }

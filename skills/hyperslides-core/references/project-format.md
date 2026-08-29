@@ -1,108 +1,41 @@
-# Project format v1
+# Project format v2
 
 ## Folder shape
 
 ```text
 my-deck/
 ├── hyperslides.json
+├── hyperslides.intent.json
 ├── slides/
-│   └── title.json
 ├── assets/
 └── renders/
 ```
 
+`hyperslides.intent.json` is a strict workflow companion for brief/progress notes. It is optional for runtime purposes and must not be treated as canonical project state.
+
 ## Manifest
 
-```json
-{
-  "schemaVersion": 1,
-  "id": "demo",
-  "title": "Demo",
-  "layout": { "width": 13.333, "height": 7.5 },
-  "theme": {
-    "fonts": { "heading": "Aptos Display", "body": "Aptos" },
-    "colors": { "background": "F4F1EA", "text": "171717", "accent": "6558D3" }
-  },
-  "slides": [{ "id": "title", "source": "slides/title.json" }]
-}
-```
+Schema v2 manifests require `schemaVersion`, `id`, `title`, `layout`, `theme`, `variables`, and `slides`. Theme roles are fixed:
 
-Wide layout is 13.333 by 7.5 inches. Standard layout is 10 by 7.5 inches.
+- colors: `background`, `surface`, `text`, `mutedText`, `accent`
+- fonts: `heading`, `body`
 
-## Slide
+Variables are declared with type `string`, `number`, `boolean`, `color`, or `asset`, each with a literal default. Override files are strict `{ "schemaVersion": 2, "variables": { ... } }` maps.
 
-```json
-{
-  "schemaVersion": 1,
-  "id": "title",
-  "name": "Title",
-  "background": { "color": "F4F1EA" },
-  "elements": [
-    {
-      "id": "headline",
-      "type": "text",
-      "x": 0.8,
-      "y": 1.2,
-      "w": 8.8,
-      "h": 1.2,
-      "text": "A clear point",
-      "style": {
-        "fontFamily": "Aptos Display",
-        "fontSize": 34,
-        "color": "171717",
-        "bold": true,
-        "align": "left",
-        "verticalAlign": "middle",
-        "margin": 0
-      }
-    }
-  ]
-}
-```
+## Slides and expressions
 
-## Common element fields
+Slides contain ordered native elements: `text`, `shape`, and `image`. Geometry is in PowerPoint inches; font sizes are points; array order is z-order.
 
-All elements require `id`, `type`, `x`, `y`, `w`, and `h`. Optional common fields are:
+Use `{ "role": "accent" }` for theme role expressions and `{ "variable": "name" }` for bindings at supported presentation leaves. Do not bind IDs, slide order/source, layout, element discriminants, shape/image enums, or output multiplicity.
 
-- `rotation`: degrees.
-- `opacity`: 0 through 1.
-- `locked`: editor hint.
-- `decorative`: excludes purely visual layers from accessibility and overlap expectations where applicable.
-- `allowOverlap`: suppresses an intentional overlap warning.
+## Compatibility
 
-## Shape
+- V1 projects are read into canonical v2 memory.
+- Compatible edits to v1 source files preserve `schemaVersion: 1`.
+- Only `hyperslides migrate <directory>` upgrades persisted files to v2.
+- Roles, bindings, non-empty variables, or variables-file export require a fully v2 project; otherwise expect `schema.migration-required`.
+- Future schema versions fail explicitly.
 
-```json
-{
-  "id": "accent-card",
-  "type": "shape",
-  "shape": "rounded-rectangle",
-  "x": 0.8,
-  "y": 3.0,
-  "w": 3.2,
-  "h": 1.5,
-  "fill": "6558D3",
-  "line": { "color": "6558D3", "width": 1 },
-  "decorative": true
-}
-```
+## Diagnostics and export
 
-`shape` accepts `rectangle`, `rounded-rectangle`, `ellipse`, or `line`.
-
-## Image
-
-```json
-{
-  "id": "product-shot",
-  "type": "image",
-  "x": 7.2,
-  "y": 1.0,
-  "w": 5.0,
-  "h": 5.4,
-  "src": "assets/product.png",
-  "fit": "contain",
-  "alt": "Product dashboard showing weekly revenue"
-}
-```
-
-`fit` accepts `contain`, `cover`, or `stretch`. The file must exist inside the project.
+Checks operate on resolved, deep-frozen snapshots and cover identity, bounds, overlap, font size, image assets/alt text, and conservative contrast. Export accepts the same resolved snapshot and verifies OOXML structure and native object counts; manual PowerPoint review is still required.

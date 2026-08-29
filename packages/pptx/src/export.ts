@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, rename, rm } from "node:fs/promises";
+import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {
   assertProjectIdentity,
-  type ProjectSnapshot,
-} from "@hyperslides/core/node";
-import type { SlideElement } from "@hyperslides/core";
+  isSupportedImagePath,
+  type ResolvedProjectSnapshot,
+  type ResolvedSlideElement,
+} from "@hyperslides/core";
+import { resolveExistingInside } from "@hyperslides/core/node";
 import { verifyPptx, type PackageVerification } from "./verify.js";
 
 export interface ExportResult {
@@ -45,10 +47,10 @@ function shapeType(pptx: PresentationWriter, shape: string): string {
 function addElement(
   pptx: PresentationWriter,
   slide: SlideWriter,
-  element: SlideElement,
-  project: ProjectSnapshot,
+  element: ResolvedSlideElement,
+  assetPaths: ReadonlyMap<string, string>,
 ): void {
-  const transparency = Math.round((1 - (element.opacity ?? 1)) * 100);
+  const transparency = Math.round((1 - element.opacity) * 100);
   const base = {
     x: element.x,
     y: element.y,
@@ -60,14 +62,14 @@ function addElement(
     const style = element.style;
     slide.addText(element.text, {
       ...base,
-      fontFace: style?.fontFamily ?? project.manifest.theme.fonts.body,
-      fontSize: style?.fontSize ?? 18,
-      color: style?.color ?? project.manifest.theme.colors.text,
-      bold: style?.bold,
-      italic: style?.italic,
-      align: style?.align,
-      valign: style?.verticalAlign === "middle" ? "mid" : style?.verticalAlign,
-      margin: style?.margin ?? 0,
+      fontFace: style.fontFamily,
+      fontSize: style.fontSize,
+      color: style.color,
+      bold: style.bold,
+      italic: style.italic,
+      align: style.align,
+      valign: style.verticalAlign === "middle" ? "mid" : style.verticalAlign,
+      margin: style.margin,
       transparency,
       breakLine: false,
     });
@@ -75,25 +77,27 @@ function addElement(
   }
   if (element.type === "shape") {
     const line = {
-      color: element.line?.color ?? project.manifest.theme.colors.text,
-      width: element.line?.width ?? 1,
+      color: element.line.color,
+      width: element.line.width,
       transparency,
     };
     slide.addShape(shapeType(pptx, element.shape), {
       ...base,
       fill:
-        element.shape === "line"
+        element.shape === "line" || !element.fill
           ? undefined
           : {
-              color: element.fill ?? project.manifest.theme.colors.accent,
+              color: element.fill,
               transparency,
             },
       line,
     });
     return;
   }
+  const path = assetPaths.get(element.src);
+  if (!path) throw new Error(`Export asset was not resolved: ${element.src}`);
   slide.addImage({
-    path: resolve(project.root, element.src),
+    path,
     ...base,
     altText: element.alt,
     transparency,
@@ -104,8 +108,29 @@ function addElement(
   });
 }
 
+async function resolveExportAssetPaths(
+  project: ResolvedProjectSnapshot,
+): Promise<Map<string, string>> {
+  const paths = new Map<string, string>();
+  for (const slide of project.slides) {
+    for (const element of slide.elements) {
+      if (element.type !== "image" || paths.has(element.src)) continue;
+      if (!isSupportedImagePath(element.src))
+        throw new Error(
+          `Unsupported image format: ${element.src}. Supported formats are PNG, JPEG, and SVG.`,
+        );
+      const file = await resolveExistingInside(project.root, element.src);
+      const info = await stat(file);
+      if (!info.isFile())
+        throw new Error(`Export asset is not a regular file: ${element.src}`);
+      paths.set(element.src, file);
+    }
+  }
+  return paths;
+}
+
 export async function exportProject(
-  project: ProjectSnapshot,
+  project: ResolvedProjectSnapshot,
   outputFile: string,
 ): Promise<ExportResult> {
   assertProjectIdentity(project);
@@ -123,15 +148,12 @@ export async function exportProject(
     height: project.manifest.layout.height,
   });
   pptx.layout = "HYPERSLIDES";
+  const assetPaths = await resolveExportAssetPaths(project);
   for (const sourceSlide of project.slides) {
     const slide = pptx.addSlide();
-    slide.background = {
-      color:
-        sourceSlide.background?.color ??
-        project.manifest.theme.colors.background,
-    };
+    slide.background = { color: sourceSlide.background.color };
     for (const element of sourceSlide.elements)
-      addElement(pptx, slide, element, project);
+      addElement(pptx, slide, element, assetPaths);
   }
   const absolute = resolve(outputFile);
   await mkdir(dirname(absolute), { recursive: true });

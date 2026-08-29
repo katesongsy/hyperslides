@@ -2,7 +2,7 @@
 
 **Write structured slides. Edit visually. Export native PowerPoint.**
 
-HyperSlides is an agent-friendly, local-first toolkit for decks. A normal project folder is the source of truth: the CLI, browser Studio, checker, and PPTX exporter all read and write the same versioned JSON. Text and shapes export as native PowerPoint objects rather than a full-slide screenshot.
+HyperSlides is an agent-friendly, local-first toolkit for decks. A project folder is the source of truth for the CLI, Studio, checks, and PPTX export. Text, shapes, and images export as native PowerPoint objects.
 
 ## Quick start
 
@@ -10,89 +10,64 @@ HyperSlides is an agent-friendly, local-first toolkit for decks. A normal projec
 npm install
 npm run build
 npm run cli -- init demo-deck --name "Demo Deck"
+npm run cli -- check demo-deck --strict
+npm run cli -- export demo-deck
 npm run cli -- preview demo-deck --no-open
 ```
 
-Then open the printed Studio URL. You can also use the non-interactive loop:
+`init` creates schema v2 project files plus `hyperslides.intent.json`. The intent file is workflow-only: edits or deletion do not affect project loading, revisions, checks, or PPTX export.
 
-```bash
-npm run cli -- check demo-deck
-npm run cli -- export demo-deck
-# demo-deck/renders/demo-deck.pptx
-```
-
-The CLI package is not published yet. `npm pack --workspace hyperslides` creates a local tarball that includes the built Studio, but its internal workspace dependencies must also be published or otherwise resolved before a standalone install. Inside this repository, use the `npm run cli -- …` commands above.
-
-Every automation command supports deterministic source files; `init`, `check`, and `export` also support `--json`. `check --strict` treats warnings as failures. `export` refuses schema, bounds, or missing-asset errors and requires `--overwrite` for an existing destination.
-
-## AI agent skills
-
-HyperSlides ships a local Agent Skills package under [`skills/`](skills/README.md). It includes the `/hyperslides` entry router plus core, CLI, and presentation-design skills. The `skills/` directory is the single source of truth; no `.claude/skills` or `.agents/skills` mirrors are maintained.
-
-Inspect the package without installing it:
-
-```bash
-npx --yes skills add . --list
-```
-
-Install interactively from this checkout:
-
-```bash
-npx --yes skills add .
-```
-
-Install all four skills non-interactively:
-
-```bash
-npx --yes skills add . --skill '*' --yes
-```
-
-Agent Skills distribution is independent from npm publication of the HyperSlides CLI. After this repository is public, replace `.` with its GitHub slug:
-
-```bash
-npx skills add <owner>/<repo>
-```
+The CLI package is not published yet. Use checkout commands or `npm run test:pack` until exact-version registry smoke testing succeeds.
 
 ## Project model
 
 ```text
 my-deck/
-├── hyperslides.json     deck metadata, theme, layout, slide order
-├── slides/              one versioned JSON document per slide
-├── assets/              project-relative images
-└── renders/             generated PPTX files
+├── hyperslides.json          deck metadata, theme roles, variables, slide order
+├── hyperslides.intent.json   optional workflow intent/progress companion
+├── slides/                   one versioned JSON document per slide
+├── assets/                   project-relative images
+└── renders/                  generated PPTX files
 ```
 
-Coordinates and dimensions are PowerPoint inches. Font sizes are points. Element array order is z-order. IDs are stable and colors are normalized six-digit hex strings. See [the project format](docs/project-format.md).
+Current authoring is schema v2. HyperSlides still reads v1 projects and preserves v1 on compatible writes; only `hyperslides migrate <directory>` upgrades persisted files. Revisions hash canonical content plus the persisted source version, so explicit migration changes revisions while formatting-only edits do not.
 
-## Studio and shared-source safety
-
-Studio saves runtime-validated operations (bounds, text, style, add/remove/reorder), not an unrelated canvas document. Saves are serialized in the Studio and in the local project store. Each save includes a content-derived revision; stale or concurrent writes are rejected and Studio reloads the current source after a conflict. Writes use collision-proof temporary files, re-check the revision immediately before replacement, verify the target remains project-local, and atomically rename.
-
-The browser canvas is an editing preview. PowerPoint remains the final authority for font metrics, line wrapping, and rendering.
-
-## Supported in the MVP
-
-- Native editable text boxes
-- Native rectangles, rounded rectangles, ellipses, and lines
-- PNG, JPEG, and SVG image objects
-- Bounds, ID, overlap, minimum-font, alt-text, and asset checks
-- OOXML ZIP, XML, relationship, slide-count, and exact per-slide native text/shape/image object verification
-- Local React Studio with slide rail, canvas, inspector, drag/resize, and check/export actions
-
-## Non-goals
-
-The first release does not import or round-trip arbitrary existing PPTX files. It also excludes charts, tables, groups, animations, slide masters, cloud rendering, authentication, collaboration, AI generation, and a template registry. PowerPoint edits the exported file, but that binary is not imported back into canonical JSON.
-
-## Development
+Schema v2 adds fixed color roles (`background`, `surface`, `text`, `mutedText`, `accent`), font roles (`heading`, `body`), typed variables, and variable override files:
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run format:check
+npm run cli -- check demo-deck --variables overrides.json
+npm run cli -- export demo-deck --variables overrides.json
 ```
 
-LibreOffice rendering is optional and not required for core validation. No Microsoft PowerPoint fidelity check has been run in this repository; perform one before a release-quality claim.
+Override files are strict `{ "schemaVersion": 2, "variables": { ... } }` maps. Variables and roles are resolved to a recursively frozen snapshot before checks or PPTX export. Variables cannot affect IDs, slide order, structure, discriminants, enums, or output multiplicity.
 
-See [architecture](docs/architecture.md) for package boundaries and fidelity constraints.
+## Studio and safety
+
+Studio saves revision-checked operations and receives authoritative inverse operations from the server for undo/redo. Advisory preflight is available for agents and UI checks, but ordinary saves are committed through the same compare-and-swap path. Bound fields are read-only in Studio; attempts to overwrite bindings return `binding.read-only` or `schema.migration-required` when a v1 project must be migrated first.
+
+The agent context clipboard contains resolved slide/project data, stable IDs, binding paths, capabilities, and diagnostics. It excludes asset bytes, absolute roots, host URLs, and binary content.
+
+## Checks and accessibility
+
+Checks cover identity, bounds, overlap, small text, missing assets, missing alt text, and conservative text contrast warnings. Contrast is reported only when the background is statically provable; image/complex/occluded cases still require manual visual review.
+
+## Supported and deferred
+
+Supported: native text boxes; rectangles, rounded rectangles, ellipses, lines; PNG/JPEG/SVG images; local React Studio; strict schemas; explicit migration; single-variant variables-file export; native OOXML verification.
+
+Deferred: template registry/discovery, interactive fragments/branches, conditional runtime, matrix export, PPTX import/binary round-trip, charts, tables, groups, animations, masters, cloud collaboration, authentication, and automated PowerPoint visual fidelity claims.
+
+## Development and release gates
+
+```bash
+npm run format:check
+npm run typecheck
+npm test
+npm run test:pack
+npm run audit:production
+npm run release:check
+```
+
+`release:check` is expected to fail while the known upstream PptxGenJS/image-size production audit finding remains unresolved; do not claim a clean release gate until `npm run audit:production` passes.
+
+See [project format](docs/project-format.md), [architecture](docs/architecture.md), and [release notes](docs/releasing.md).

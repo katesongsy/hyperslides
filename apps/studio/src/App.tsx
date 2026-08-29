@@ -8,23 +8,39 @@ import {
 } from "react";
 import {
   applySlideOperation,
+  applySlideOperations,
+  prepareSlideOperations,
   type Bounds,
   type CheckReport,
-  type DeckManifest,
-  type SlideDocument,
-  type SlideElement,
+  type ResolvedSlideDocument,
+  type ResolvedSlideElement,
   type SlideOperation,
 } from "@hyperslides/core";
 import { api, type ProjectResponse } from "./api.js";
+import {
+  emptyHistory,
+  popRedo,
+  popUndo,
+  recordHistory,
+  topEntryAfterPendingSaves,
+  type HistoryEntry,
+  type HistoryState,
+} from "./history.js";
 import { parseNumericDraft } from "./inspectorDrafts.js";
+import { shortcutFromKeyboardEvent } from "./keyboard.js";
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const encodeAssetPath = (path: string) =>
   path
-    .replace(/^assets\//, "")
     .split("/")
     .map((segment) => encodeURIComponent(segment))
     .join("/");
+
+const equalBounds = (left: Bounds, right: Bounds) =>
+  left.x === right.x &&
+  left.y === right.y &&
+  left.w === right.w &&
+  left.h === right.h;
 
 type InspectorDraftField = "x" | "y" | "w" | "h" | "text" | "fontSize";
 type InspectorDrafts = Record<InspectorDraftField, string>;
@@ -38,7 +54,7 @@ const emptyInspectorDrafts: InspectorDrafts = {
   fontSize: "",
 };
 
-function draftsFromElement(element: SlideElement): InspectorDrafts {
+function draftsFromElement(element: ResolvedSlideElement): InspectorDrafts {
   return {
     x: String(element.x),
     y: String(element.y),
@@ -50,16 +66,58 @@ function draftsFromElement(element: SlideElement): InspectorDrafts {
   };
 }
 
+function elementPrefix(slide: ResolvedSlideDocument, elementId: string) {
+  const index = slide.elements.findIndex((item) => item.id === elementId);
+  return index >= 0 ? `elements[${index}]` : undefined;
+}
+
+function pathCovers(paths: readonly string[], path: string) {
+  return paths.some((item) => item === path || item.startsWith(`${path}.`));
+}
+
+export function boundElementField(
+  slide: ResolvedSlideDocument | undefined,
+  paths: readonly string[],
+  elementId: string | undefined,
+  field: string,
+) {
+  if (!slide || !elementId) return false;
+  const prefix = elementPrefix(slide, elementId);
+  return prefix ? pathCovers(paths, `${prefix}.${field}`) : false;
+}
+
+export function elementHasBoundGeometry(
+  slide: ResolvedSlideDocument | undefined,
+  paths: readonly string[],
+  elementId: string | undefined,
+) {
+  return ["x", "y", "w", "h"].some((field) =>
+    boundElementField(slide, paths, elementId, field),
+  );
+}
+
+function elementHasBinding(
+  slide: ResolvedSlideDocument | undefined,
+  paths: readonly string[],
+  elementId: string | undefined,
+) {
+  if (!slide || !elementId) return false;
+  const prefix = elementPrefix(slide, elementId);
+  return prefix ? pathCovers(paths, prefix) : false;
+}
+
 function SlideCanvas({
   manifest,
   slide,
+  bindingPaths,
   selectedId,
   onSelect,
   onLocalChange,
   onCommit,
 }: {
-  manifest: DeckManifest;
-  slide: SlideDocument;
+  manifest: ProjectResponse["manifest"];
+  slide: ResolvedSlideDocument;
+  bindingPaths: readonly string[];
   selectedId?: string;
   onSelect(id: string): void;
   onLocalChange(operation: SlideOperation): void;
@@ -81,10 +139,14 @@ function SlideCanvas({
 
   const begin = (
     event: ReactPointerEvent,
-    element: SlideElement,
+    element: ResolvedSlideElement,
     mode: "move" | "resize",
   ) => {
-    if (element.locked) return;
+    if (
+      element.locked ||
+      elementHasBoundGeometry(slide, bindingPaths, element.id)
+    )
+      return;
     event.preventDefault();
     event.stopPropagation();
     onSelect(element.id);
@@ -130,7 +192,7 @@ function SlideCanvas({
       drag.current = undefined;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      if (state)
+      if (state && !equalBounds(state.start, state.latest))
         onCommit({
           type: "set-element-bounds",
           elementId: state.id,
@@ -218,15 +280,23 @@ function SlideCanvas({
                 }}
               />
             );
+          const geometryDisabled =
+            element.locked ||
+            elementHasBoundGeometry(slide, bindingPaths, element.id);
           return (
             <div
               key={element.id}
-              className={`element-frame ${selectedId === element.id ? "selected" : ""}`}
+              className={`element-frame ${selectedId === element.id ? "selected" : ""} ${geometryDisabled ? "bound" : ""}`}
               style={base}
               onPointerDown={(event) => begin(event, element, "move")}
+              title={
+                geometryDisabled
+                  ? "This element has read-only bound geometry fields"
+                  : undefined
+              }
             >
               {content}
-              {selectedId === element.id && !element.locked && (
+              {selectedId === element.id && !geometryDisabled && (
                 <button
                   className="resize-handle"
                   aria-label="Resize element"
@@ -243,33 +313,62 @@ function SlideCanvas({
 
 export function App() {
   const [project, setProject] = useState<ProjectResponse>();
-  const [slide, setSlide] = useState<SlideDocument>();
+  const [slide, setSlide] = useState<ResolvedSlideDocument>();
+  const [bindingPaths, setBindingPaths] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [report, setReport] = useState<CheckReport>();
   const [status, setStatus] = useState("Loading project…");
   const [busy, setBusy] = useState(false);
+  const [history, setHistoryState] = useState<HistoryState>(emptyHistory());
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [activeDraftField, setActiveDraftField] =
+    useState<InspectorDraftField>();
   const [inspectorDrafts, setInspectorDrafts] =
     useState<InspectorDrafts>(emptyInspectorDrafts);
-  const slideRef = useRef<SlideDocument | undefined>(undefined);
+  const slideRef = useRef<ResolvedSlideDocument | undefined>(undefined);
+  const bindingPathsRef = useRef<string[]>([]);
   const revisionRef = useRef("");
-  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   const saveGeneration = useRef(0);
+  const historyRef = useRef(history);
   const inspectorIdentity = useRef("");
   const activeInspectorDraft = useRef<InspectorDraftField | undefined>(
     undefined,
   );
 
-  const replaceSlide = (next: SlideDocument, nextRevision: string) => {
+  const setHistory = (next: HistoryState) => {
+    historyRef.current = next;
+    setHistoryState(next);
+  };
+  const clearHistory = () => setHistory(emptyHistory());
+  const setActiveDraft = (field: InspectorDraftField | undefined) => {
+    activeInspectorDraft.current = field;
+    setActiveDraftField(field);
+  };
+
+  const replaceSlide = (
+    next: ResolvedSlideDocument,
+    nextRevision: string,
+    nextBindingPaths = bindingPathsRef.current,
+  ) => {
     slideRef.current = next;
     revisionRef.current = nextRevision;
+    bindingPathsRef.current = [...nextBindingPaths];
     setSlide(next);
+    setBindingPaths([...nextBindingPaths]);
+    setSelectedId((current) =>
+      current && next.elements.some((item) => item.id === current)
+        ? current
+        : undefined,
+    );
   };
 
   const loadSlide = async (id: string) => {
     await saveQueue.current.catch(() => undefined);
     const data = await api.slide(id);
-    replaceSlide(data.slide, data.revision);
+    replaceSlide(data.slide, data.sourceRevision, data.bindingPaths);
     setSelectedId(undefined);
+    clearHistory();
   };
 
   useEffect(() => {
@@ -291,7 +390,7 @@ export function App() {
   useEffect(() => {
     if (!slide || !selected) {
       inspectorIdentity.current = "";
-      activeInspectorDraft.current = undefined;
+      setActiveDraft(undefined);
       setInspectorDrafts(emptyInspectorDrafts);
       return;
     }
@@ -300,7 +399,7 @@ export function App() {
     setInspectorDrafts((current) => {
       if (inspectorIdentity.current !== identity) {
         inspectorIdentity.current = identity;
-        activeInspectorDraft.current = undefined;
+        setActiveDraft(undefined);
         return fresh;
       }
       const active = activeInspectorDraft.current;
@@ -313,16 +412,126 @@ export function App() {
   };
 
   const beginInspectorDraft = (field: InspectorDraftField) => {
-    activeInspectorDraft.current = field;
+    setActiveDraft(field);
   };
 
   const currentSelectedElement = () =>
     slideRef.current?.elements.find((item) => item.id === selectedId);
 
+  interface CommitOptions {
+    alreadyApplied?: boolean;
+    label: string;
+    coalesce?: { key: string; at: number };
+    recordHistory?: boolean;
+  }
+
+  const applyLocalBatch = (operations: SlideOperation[]) =>
+    setSlide((current) => {
+      if (!current) return current;
+      const next = applySlideOperations(
+        current,
+        operations,
+      ) as ResolvedSlideDocument;
+      slideRef.current = next;
+      setSelectedId((id) =>
+        id && next.elements.some((item) => item.id === id) ? id : undefined,
+      );
+      return next;
+    });
+
+  const applyLocal = (operation: SlideOperation) =>
+    applyLocalBatch([operation]);
+
+  const commit = (
+    input: SlideOperation | SlideOperation[],
+    options: CommitOptions,
+  ): Promise<boolean> => {
+    const currentSlide = slideRef.current;
+    if (!currentSlide) return Promise.resolve(false);
+    const operations = Array.isArray(input) ? input : [input];
+    const slideId = currentSlide.id;
+    const generation = saveGeneration.current;
+    if (!options.alreadyApplied) {
+      const prepared = prepareSlideOperations(currentSlide, operations);
+      if (prepared.noOp) return Promise.resolve(false);
+      applyLocalBatch(operations);
+    }
+    setStatus("Saving…");
+    const pending = saveQueue.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (generation !== saveGeneration.current) return false;
+        try {
+          const result = await api.patch(
+            slideId,
+            revisionRef.current,
+            operations,
+          );
+          if (generation !== saveGeneration.current) return false;
+          replaceSlide(
+            result.resolvedSlide,
+            result.sourceRevision,
+            result.bindingPaths,
+          );
+          if (options.recordHistory !== false && !result.noOp) {
+            const entry: HistoryEntry = {
+              slideId,
+              label: options.label,
+              forward: operations,
+              inverse: result.inverseOperations,
+              ...(options.coalesce ? { coalesce: options.coalesce } : {}),
+            };
+            setHistory(recordHistory(historyRef.current, entry));
+          }
+          setStatus("Saved to source");
+          return true;
+        } catch (error) {
+          saveGeneration.current++;
+          clearHistory();
+          const fresh = await api.slide(slideId).catch(() => undefined);
+          if (fresh && slideRef.current?.id === slideId)
+            replaceSlide(fresh.slide, fresh.sourceRevision, fresh.bindingPaths);
+          const code = (error as { code?: string }).code;
+          setStatus(
+            (error as { status?: number }).status === 409
+              ? code === "binding.read-only"
+                ? "Bound field is read-only; reloaded source"
+                : "Conflict detected; reloaded the external source"
+              : "Save failed; reloaded source",
+          );
+          return false;
+        }
+      });
+    saveQueue.current = pending;
+    return pending;
+  };
+
   const finishNumericDraft = (field: "x" | "y" | "w" | "h" | "fontSize") => {
-    activeInspectorDraft.current = undefined;
+    setActiveDraft(undefined);
     const element = currentSelectedElement();
     if (!element) return;
+    if (field === "x" || field === "y" || field === "w" || field === "h") {
+      if (
+        elementHasBoundGeometry(
+          slideRef.current,
+          bindingPathsRef.current,
+          element.id,
+        )
+      ) {
+        setStatus("Bound geometry fields are read-only");
+        return;
+      }
+    } else if (
+      boundElementField(
+        slideRef.current,
+        bindingPathsRef.current,
+        element.id,
+        field,
+      )
+    ) {
+      setStatus("Bound field is read-only");
+      return;
+    }
     const value = parseNumericDraft(inspectorDrafts[field], {
       positive: field === "w" || field === "h" || field === "fontSize",
     });
@@ -344,82 +553,165 @@ export function App() {
     if (field === "fontSize") {
       if (element.type !== "text") return;
       if (value === (element.style?.fontSize ?? 18)) return;
-      void commit({
-        type: "patch-text-style",
-        elementId: element.id,
-        style: { fontSize: value },
-      });
+      void commit(
+        {
+          type: "patch-text-style",
+          elementId: element.id,
+          style: { fontSize: value },
+        },
+        {
+          label: "Change font size",
+          coalesce: { key: `fontSize:${element.id}`, at: Date.now() },
+        },
+      );
       return;
     }
     if (value === element[field]) return;
-    void commit({
-      type: "set-element-bounds",
-      elementId: element.id,
-      bounds: {
-        x: field === "x" ? value : element.x,
-        y: field === "y" ? value : element.y,
-        w: field === "w" ? value : element.w,
-        h: field === "h" ? value : element.h,
+    void commit(
+      {
+        type: "set-element-bounds",
+        elementId: element.id,
+        bounds: {
+          x: field === "x" ? value : element.x,
+          y: field === "y" ? value : element.y,
+          w: field === "w" ? value : element.w,
+          h: field === "h" ? value : element.h,
+        },
       },
-    });
+      {
+        label: "Change bounds",
+        coalesce: { key: `bounds:${element.id}:${field}`, at: Date.now() },
+      },
+    );
   };
 
   const finishTextDraft = () => {
-    activeInspectorDraft.current = undefined;
+    setActiveDraft(undefined);
     const element = currentSelectedElement();
     if (!element || element.type !== "text") return;
+    if (
+      boundElementField(
+        slideRef.current,
+        bindingPathsRef.current,
+        element.id,
+        "text",
+      )
+    ) {
+      setStatus("Bound field is read-only");
+      return;
+    }
     if (inspectorDrafts.text === element.text) return;
-    void commit({
-      type: "set-text",
-      elementId: element.id,
-      text: inspectorDrafts.text,
-    });
+    void commit(
+      { type: "set-text", elementId: element.id, text: inspectorDrafts.text },
+      {
+        label: "Edit text",
+        coalesce: { key: `text:${element.id}`, at: Date.now() },
+      },
+    );
   };
 
-  const applyLocal = (operation: SlideOperation) =>
-    setSlide((current) => {
-      if (!current) return current;
-      const next = applySlideOperation(current, operation);
-      slideRef.current = next;
-      return next;
-    });
-  const commit = (operation: SlideOperation, alreadyApplied = false) => {
-    const currentSlide = slideRef.current;
-    if (!currentSlide) return Promise.resolve();
-    const slideId = currentSlide.id;
-    const generation = saveGeneration.current;
-    if (!alreadyApplied) applyLocal(operation);
-    setStatus("Saving…");
-    const pending = saveQueue.current
-      .catch(() => undefined)
-      .then(async () => {
-        if (generation !== saveGeneration.current) return;
-        try {
-          const result = await api.patch(slideId, revisionRef.current, [
-            operation,
-          ]);
-          revisionRef.current = result.revision;
-          setStatus("Saved to source");
-        } catch (error) {
-          saveGeneration.current++;
-          const fresh = await api.slide(slideId);
-          if (slideRef.current?.id === slideId)
-            replaceSlide(fresh.slide, fresh.revision);
-          setStatus(
-            (error as { status?: number }).status === 409
-              ? "Conflict detected; reloaded the external source"
-              : "Save failed; reloaded source",
-          );
-        }
+  const runUndo = async () => {
+    if (historyBusy || activeInspectorDraft.current) return;
+    if (!historyRef.current.undo.length) return;
+    setHistoryBusy(true);
+    try {
+      const entry = await topEntryAfterPendingSaves({
+        stack: "undo",
+        waitForPendingSaves: () => saveQueue.current.catch(() => undefined),
+        getHistory: () => historyRef.current,
+        getSlideId: () => slideRef.current?.id,
       });
-    saveQueue.current = pending;
-    return pending;
+      if (!entry) return;
+      const ok = await commit(entry.inverse, {
+        label: `Undo ${entry.label}`,
+        recordHistory: false,
+      });
+      const latest = historyRef.current.undo.at(-1);
+      if (ok && latest === entry) setHistory(popUndo(historyRef.current).state);
+    } finally {
+      setHistoryBusy(false);
+    }
+  };
+
+  const runRedo = async () => {
+    if (historyBusy || activeInspectorDraft.current) return;
+    if (!historyRef.current.redo.length) return;
+    setHistoryBusy(true);
+    try {
+      const entry = await topEntryAfterPendingSaves({
+        stack: "redo",
+        waitForPendingSaves: () => saveQueue.current.catch(() => undefined),
+        getHistory: () => historyRef.current,
+        getSlideId: () => slideRef.current?.id,
+      });
+      if (!entry) return;
+      const ok = await commit(entry.forward, {
+        label: `Redo ${entry.label}`,
+        recordHistory: false,
+      });
+      const latest = historyRef.current.redo.at(-1);
+      if (ok && latest === entry) setHistory(popRedo(historyRef.current).state);
+    } finally {
+      setHistoryBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const shortcut = shortcutFromKeyboardEvent(event);
+      if (!shortcut) return;
+      if (
+        shortcut === "undo" &&
+        history.undo.length &&
+        !historyBusy &&
+        !activeDraftField
+      ) {
+        event.preventDefault();
+        void runUndo();
+      }
+      if (
+        shortcut === "redo" &&
+        history.redo.length &&
+        !historyBusy &&
+        !activeDraftField
+      ) {
+        event.preventDefault();
+        void runRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [history, historyBusy, activeDraftField]);
+
+  const copyAgentContext = async () => {
+    const targetSlideId = slideRef.current?.id;
+    const targetElementId = selectedId ?? null;
+    if (!targetSlideId) return;
+    setBusy(true);
+    try {
+      await saveQueue.current.catch(() => undefined);
+      if (slideRef.current?.id !== targetSlideId) return;
+      const context = await api.agentContext(targetSlideId, targetElementId);
+      replaceSlide(
+        context.source.slide,
+        context.source.slideRevision,
+        context.source.bindingPaths,
+      );
+      await navigator.clipboard.writeText(JSON.stringify(context, null, 2));
+      setStatus("Agent context copied");
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "Clipboard copy failed",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const add = (kind: "text" | "rectangle" | "ellipse") => {
     if (!slide) return;
-    const id = `${kind}-${Date.now().toString(36)}`;
-    const element: SlideElement =
+    const id = `${kind}-${crypto.randomUUID()}`;
+    const element: ResolvedSlideElement =
       kind === "text"
         ? {
             id,
@@ -428,8 +720,22 @@ export function App() {
             y: 1,
             w: 4,
             h: 0.8,
+            rotation: 0,
+            opacity: 1,
+            locked: false,
+            decorative: false,
+            allowOverlap: false,
             text: "New text",
-            style: { fontSize: 24 },
+            style: {
+              fontFamily: project?.manifest.theme.fonts.body ?? "Aptos",
+              fontSize: 24,
+              color: project?.manifest.theme.colors.text ?? "111111",
+              bold: false,
+              italic: false,
+              align: "left",
+              verticalAlign: "top",
+              margin: 0,
+            },
           }
         : {
             id,
@@ -439,14 +745,34 @@ export function App() {
             y: 1.4,
             w: 2.2,
             h: 1.2,
-            fill: project?.manifest.theme.colors.accent ?? "6558D3",
+            rotation: 0,
+            opacity: 1,
+            locked: false,
             decorative: true,
+            allowOverlap: false,
+            fill: project?.manifest.theme.colors.accent ?? "6558D3",
+            line: {
+              color: project?.manifest.theme.colors.text ?? "111111",
+              width: 1,
+            },
           };
     setSelectedId(id);
-    void commit({ type: "add-element", element });
+    void commit({ type: "add-element", element }, { label: `Add ${kind}` });
   };
 
   if (!project || !slide) return <div className="loading">{status}</div>;
+
+  const selectedHasBoundLeaf = elementHasBinding(
+    slide,
+    bindingPaths,
+    selected?.id,
+  );
+  const selectedHasBoundGeometry = elementHasBoundGeometry(
+    slide,
+    bindingPaths,
+    selected?.id,
+  );
+  const historyDisabled = historyBusy || Boolean(activeDraftField);
 
   return (
     <div className="studio">
@@ -462,6 +788,9 @@ export function App() {
           <span className="save-status">{status}</span>
           <button onClick={() => void api.check().then(setReport)}>
             Check
+          </button>
+          <button disabled={busy} onClick={() => void copyAgentContext()}>
+            Copy agent context
           </button>
           <button
             className="primary"
@@ -498,18 +827,51 @@ export function App() {
       </aside>
       <main>
         <div className="toolbar">
-          <button onClick={() => add("text")}>+ Text</button>
-          <button onClick={() => add("rectangle")}>+ Rectangle</button>
-          <button onClick={() => add("ellipse")}>+ Ellipse</button>
+          <div className="toolbar-group history-controls">
+            <button
+              aria-label="Undo"
+              title="Undo (Ctrl/Cmd+Z)"
+              disabled={!history.undo.length || historyDisabled}
+              onClick={() => void runUndo()}
+            >
+              Undo
+            </button>
+            <button
+              aria-label="Redo"
+              title="Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)"
+              disabled={!history.redo.length || historyDisabled}
+              onClick={() => void runRedo()}
+            >
+              Redo
+            </button>
+          </div>
+          <div className="toolbar-group">
+            <button onClick={() => add("text")}>+ Text</button>
+            <button onClick={() => add("rectangle")}>+ Rectangle</button>
+            <button onClick={() => add("ellipse")}>+ Ellipse</button>
+          </div>
           <span>Drag elements · use the corner handle to resize</span>
         </div>
         <SlideCanvas
           manifest={project.manifest}
           slide={slide}
+          bindingPaths={bindingPaths}
           selectedId={selectedId}
           onSelect={setSelectedId}
           onLocalChange={applyLocal}
-          onCommit={(operation) => void commit(operation, true)}
+          onCommit={(operation) =>
+            void commit(operation, {
+              alreadyApplied: true,
+              label: "Move/resize element",
+              coalesce: {
+                key:
+                  operation.type === "set-element-bounds"
+                    ? `drag:${operation.elementId}`
+                    : "drag",
+                at: Date.now(),
+              },
+            })
+          }
         />
         {report && (
           <div className={`diagnostics ${report.errors ? "has-errors" : ""}`}>
@@ -545,6 +907,11 @@ export function App() {
               <strong>{selected.id}</strong>
               <span>{selected.type}</span>
             </div>
+            {selectedHasBoundLeaf && (
+              <p className="binding-note">
+                Bound fields are read-only in Studio.
+              </p>
+            )}
             <div className="grid-fields">
               {(["x", "y", "w", "h"] as const).map((key) => (
                 <label key={key}>
@@ -553,6 +920,7 @@ export function App() {
                     type="number"
                     step="0.1"
                     value={inspectorDrafts[key]}
+                    disabled={selectedHasBoundGeometry}
                     onFocus={() => beginInspectorDraft(key)}
                     onChange={(event) =>
                       setInspectorDraft(key, event.target.value)
@@ -568,6 +936,12 @@ export function App() {
                   Text
                   <textarea
                     value={inspectorDrafts.text}
+                    disabled={boundElementField(
+                      slide,
+                      bindingPaths,
+                      selected.id,
+                      "text",
+                    )}
                     onFocus={() => beginInspectorDraft("text")}
                     onChange={(event) =>
                       setInspectorDraft("text", event.target.value)
@@ -580,6 +954,12 @@ export function App() {
                   <input
                     type="number"
                     value={inspectorDrafts.fontSize}
+                    disabled={boundElementField(
+                      slide,
+                      bindingPaths,
+                      selected.id,
+                      "style.fontSize",
+                    )}
                     onFocus={() => beginInspectorDraft("fontSize")}
                     onChange={(event) =>
                       setInspectorDraft("fontSize", event.target.value)
@@ -592,14 +972,29 @@ export function App() {
                   <input
                     type="color"
                     value={`#${selected.style?.color ?? project.manifest.theme.colors.text}`}
+                    disabled={boundElementField(
+                      slide,
+                      bindingPaths,
+                      selected.id,
+                      "style.color",
+                    )}
                     onChange={(event) =>
-                      void commit({
-                        type: "patch-text-style",
-                        elementId: selected.id,
-                        style: {
-                          color: event.target.value.slice(1).toUpperCase(),
+                      void commit(
+                        {
+                          type: "patch-text-style",
+                          elementId: selected.id,
+                          style: {
+                            color: event.target.value.slice(1).toUpperCase(),
+                          },
                         },
-                      })
+                        {
+                          label: "Change text color",
+                          coalesce: {
+                            key: `text-color:${selected.id}`,
+                            at: Date.now(),
+                          },
+                        },
+                      )
                     }
                   />
                 </label>
@@ -607,12 +1002,27 @@ export function App() {
                   <input
                     type="checkbox"
                     checked={selected.style?.bold ?? false}
+                    disabled={boundElementField(
+                      slide,
+                      bindingPaths,
+                      selected.id,
+                      "style.bold",
+                    )}
                     onChange={(event) =>
-                      void commit({
-                        type: "patch-text-style",
-                        elementId: selected.id,
-                        style: { bold: event.target.checked },
-                      })
+                      void commit(
+                        {
+                          type: "patch-text-style",
+                          elementId: selected.id,
+                          style: { bold: event.target.checked },
+                        },
+                        {
+                          label: "Toggle bold",
+                          coalesce: {
+                            key: `text-bold:${selected.id}`,
+                            at: Date.now(),
+                          },
+                        },
+                      )
                     }
                   />{" "}
                   Bold
@@ -625,12 +1035,27 @@ export function App() {
                 <input
                   type="color"
                   value={`#${selected.fill ?? project.manifest.theme.colors.accent}`}
+                  disabled={boundElementField(
+                    slide,
+                    bindingPaths,
+                    selected.id,
+                    "fill",
+                  )}
                   onChange={(event) =>
-                    void commit({
-                      type: "patch-shape-style",
-                      elementId: selected.id,
-                      fill: event.target.value.slice(1).toUpperCase(),
-                    })
+                    void commit(
+                      {
+                        type: "patch-shape-style",
+                        elementId: selected.id,
+                        fill: event.target.value.slice(1).toUpperCase(),
+                      },
+                      {
+                        label: "Change fill",
+                        coalesce: {
+                          key: `shape-fill:${selected.id}`,
+                          at: Date.now(),
+                        },
+                      },
+                    )
                   }
                 />
               </label>
@@ -638,22 +1063,28 @@ export function App() {
             <div className="row-actions">
               <button
                 onClick={() =>
-                  void commit({
-                    type: "reorder-element",
-                    elementId: selected.id,
-                    toIndex: 0,
-                  })
+                  void commit(
+                    {
+                      type: "reorder-element",
+                      elementId: selected.id,
+                      toIndex: 0,
+                    },
+                    { label: "Send back" },
+                  )
                 }
               >
                 Send back
               </button>
               <button
                 onClick={() =>
-                  void commit({
-                    type: "reorder-element",
-                    elementId: selected.id,
-                    toIndex: slide.elements.length - 1,
-                  })
+                  void commit(
+                    {
+                      type: "reorder-element",
+                      elementId: selected.id,
+                      toIndex: slide.elements.length - 1,
+                    },
+                    { label: "Bring front" },
+                  )
                 }
               >
                 Bring front
@@ -661,9 +1092,13 @@ export function App() {
             </div>
             <button
               className="danger"
+              disabled={selectedHasBoundLeaf}
               onClick={() => {
                 setSelectedId(undefined);
-                void commit({ type: "remove-element", elementId: selected.id });
+                void commit(
+                  { type: "remove-element", elementId: selected.id },
+                  { label: "Delete element" },
+                );
               }}
             >
               Delete element

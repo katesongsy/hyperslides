@@ -1,56 +1,84 @@
 import { describe, expect, it } from "vitest";
 import { checkProject } from "./check.js";
-import type { DeckManifest, SlideDocument } from "./schema.js";
+import { contrastRatio } from "./contrast.js";
+import { resolveProject } from "./resolve.js";
+import type { CanonicalProjectSnapshot } from "./snapshot.js";
+import type { SlideDocumentV2 } from "./schema-v2.js";
 
-const manifest: DeckManifest = {
-  schemaVersion: 1,
+const manifest = {
+  schemaVersion: 2 as const,
   id: "deck",
   title: "Deck",
   layout: { width: 10, height: 5.625 },
   theme: {
     fonts: { heading: "Aptos", body: "Aptos" },
-    colors: { background: "FFFFFF", text: "111111", accent: "6655DD" },
+    colors: {
+      background: "FFFFFF",
+      surface: "FFFFFF",
+      text: "111111",
+      mutedText: "111111",
+      accent: "6655DD",
+    },
   },
+  variables: {},
   slides: [{ id: "one", source: "slides/one.json" }],
 };
 
-it("reports bounds, overlap, text size, and missing assets", async () => {
-  const slide: SlideDocument = {
-    schemaVersion: 1,
-    id: "one",
-    name: "One",
-    elements: [
-      {
-        id: "tiny",
-        type: "text",
-        x: 9,
-        y: 0,
-        w: 2,
-        h: 1,
-        text: "Tiny",
-        style: { fontSize: 8 },
-      },
-      {
-        id: "photo",
-        type: "image",
-        x: 9.5,
-        y: 0,
-        w: 0.4,
-        h: 1,
-        src: "assets/no.png",
-        fit: "contain",
-      },
-    ],
-  };
-  const report = await checkProject(
-    {
-      root: ".",
-      manifest,
-      slides: [slide],
-      slideSources: { one: "slides/one.json" },
+function project(slides: SlideDocumentV2[]): CanonicalProjectSnapshot {
+  return {
+    root: ".",
+    manifest,
+    slides,
+    slideEntries: slides.map((slide) => ({
+      referenceId: slide.id,
+      source: `slides/${slide.id}.json`,
+      slide,
+      revision: slide.id,
+    })),
+    slideSources: Object.fromEntries(
+      slides.map((slide) => [slide.id, `slides/${slide.id}.json`]),
+    ),
+    slideRevisions: Object.fromEntries(
+      slides.map((slide) => [slide.id, slide.id]),
+    ),
+    revision: "project",
+    sourceVersions: {
+      manifest: 2,
+      slides: Object.fromEntries(slides.map((slide) => [slide.id, 2])),
     },
-    { assetExists: () => false },
-  );
+  };
+}
+
+function slide(elements: SlideDocumentV2["elements"]): SlideDocumentV2 {
+  return { schemaVersion: 2, id: "one", name: "One", elements };
+}
+
+it("reports bounds, overlap, text size, and missing assets on resolved snapshots", async () => {
+  const source = slide([
+    {
+      id: "tiny",
+      type: "text",
+      x: 9,
+      y: 0,
+      w: 2,
+      h: 1,
+      text: "Tiny",
+      style: { fontSize: 8, color: "000000" },
+    },
+    {
+      id: "photo",
+      type: "image",
+      x: 9.5,
+      y: 0,
+      w: 0.4,
+      h: 1,
+      src: "assets/no.png",
+      fit: "contain",
+    },
+  ]);
+  const report = await checkProject(resolveProject(project([source])), {
+    assetExists: () => false,
+  });
   expect(report.diagnostics.map((item) => item.code)).toEqual(
     expect.arrayContaining([
       "element.out-of-bounds",
@@ -62,38 +90,64 @@ it("reports bounds, overlap, text size, and missing assets", async () => {
   );
 });
 
+it("reports unsupported image formats before asset lookup", async () => {
+  const source = slide([
+    {
+      id: "photo",
+      type: "image",
+      x: 1,
+      y: 1,
+      w: 1,
+      h: 1,
+      src: "assets/photo.png",
+      fit: "contain",
+      decorative: true,
+    },
+  ]);
+  const resolved = structuredClone(resolveProject(project([source])));
+  (resolved.slides[0]!.elements[0]! as { src: string }).src =
+    "assets/photo.gif";
+  (
+    resolved.slideEntries[0]! as { slide: (typeof resolved.slides)[number] }
+  ).slide = resolved.slides[0]!;
+  const assetExists = () => {
+    throw new Error("asset lookup should not run for unsupported formats");
+  };
+  const report = await checkProject(resolved, { assetExists });
+  expect(report.diagnostics.map((item) => item.code)).toContain(
+    "image.format-unsupported",
+  );
+});
+
 it("reports duplicate references, document IDs, and reference mismatches", async () => {
-  const invalidManifest: DeckManifest = {
-    ...manifest,
-    slides: [
-      { id: "first", source: "slides/first.json" },
-      { id: "first", source: "slides/second.json" },
-    ],
-  };
-  const duplicate: SlideDocument = {
-    schemaVersion: 1,
-    id: "wrong",
-    name: "Wrong",
-    elements: [],
-  };
-  const report = await checkProject({
-    root: ".",
-    manifest: invalidManifest,
-    slides: [duplicate, duplicate],
+  const source: CanonicalProjectSnapshot = {
+    ...project([
+      { schemaVersion: 2, id: "wrong", name: "Wrong", elements: [] },
+      { schemaVersion: 2, id: "wrong", name: "Wrong", elements: [] },
+    ]),
+    manifest: {
+      ...manifest,
+      slides: [
+        { id: "first", source: "slides/first.json" },
+        { id: "first", source: "slides/second.json" },
+      ],
+    },
     slideEntries: [
       {
         referenceId: "first",
         source: "slides/first.json",
-        slide: duplicate,
+        slide: { schemaVersion: 2, id: "wrong", name: "Wrong", elements: [] },
+        revision: "a",
       },
       {
         referenceId: "first",
         source: "slides/second.json",
-        slide: duplicate,
+        slide: { schemaVersion: 2, id: "wrong", name: "Wrong", elements: [] },
+        revision: "b",
       },
     ],
-    slideSources: { first: "slides/first.json" },
-  });
+  };
+  const report = await checkProject(resolveProject(source));
   expect(report.diagnostics.map((item) => item.code)).toEqual(
     expect.arrayContaining([
       "slide.reference-duplicate",
@@ -103,32 +157,137 @@ it("reports duplicate references, document IDs, and reference mismatches", async
   );
 });
 
-describe("intentional overlap", () => {
-  it("is ignored", async () => {
-    const slide: SlideDocument = {
-      schemaVersion: 1,
-      id: "one",
-      name: "One",
-      elements: [
-        {
-          id: "a",
-          type: "shape",
-          shape: "rectangle",
-          x: 0,
-          y: 0,
-          w: 2,
-          h: 2,
-          decorative: true,
-        },
-        { id: "b", type: "text", x: 1, y: 1, w: 2, h: 1, text: "ok" },
-      ],
-    };
-    const report = await checkProject({
-      root: ".",
-      manifest,
-      slides: [slide],
-      slideSources: { one: "slides/one.json" },
-    });
-    expect(report.diagnostics).toHaveLength(0);
+describe("contrast", () => {
+  it("calculates exact extremes and does not warn at threshold", async () => {
+    expect(contrastRatio("000000", "FFFFFF")).toBeCloseTo(21);
+    expect(contrastRatio("FFFFFF", "FFFFFF")).toBeCloseTo(1);
+    const report = await checkProject(
+      resolveProject(
+        project([
+          slide([
+            {
+              id: "large",
+              type: "text",
+              x: 1,
+              y: 1,
+              w: 4,
+              h: 1,
+              text: "Large",
+              style: { color: "949494", fontSize: 18 },
+            },
+          ]),
+        ]),
+      ),
+    );
+    expect(report.diagnostics.map((item) => item.code)).not.toContain(
+      "text.contrast-minimum",
+    );
+  });
+
+  it("warns for provable slide and rectangle contrast failures", async () => {
+    const report = await checkProject(
+      resolveProject(
+        project([
+          slide([
+            {
+              id: "low-slide",
+              type: "text",
+              x: 1,
+              y: 1,
+              w: 2,
+              h: 1,
+              text: "Low",
+              style: { color: "EEEEEE" },
+            },
+            {
+              id: "back",
+              type: "shape",
+              shape: "rectangle",
+              x: 1,
+              y: 3,
+              w: 3,
+              h: 1,
+              fill: "EEEEEE",
+              line: { color: "EEEEEE", width: 0 },
+              decorative: true,
+            },
+            {
+              id: "low-rect",
+              type: "text",
+              x: 1.2,
+              y: 3.1,
+              w: 2,
+              h: 0.5,
+              text: "Low",
+              style: { color: "FFFFFF" },
+            },
+          ]),
+        ]),
+      ),
+    );
+    expect(
+      report.diagnostics.filter(
+        (item) => item.code === "text.contrast-minimum",
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("stays silent for ambiguous backgrounds and allowOverlap does not suppress contrast", async () => {
+    const report = await checkProject(
+      resolveProject(
+        project([
+          slide([
+            {
+              id: "image",
+              type: "image",
+              x: 0,
+              y: 0,
+              w: 4,
+              h: 5,
+              src: "assets/pixel.png",
+              fit: "contain",
+              decorative: true,
+            },
+            {
+              id: "ambiguous",
+              type: "text",
+              x: 1,
+              y: 1,
+              w: 3,
+              h: 1,
+              text: "Manual",
+              style: { color: "EEEEEE" },
+            },
+            {
+              id: "higher-decorative",
+              type: "shape",
+              shape: "rectangle",
+              x: 1,
+              y: 1,
+              w: 3,
+              h: 1,
+              fill: "000000",
+              decorative: true,
+            },
+            {
+              id: "allow",
+              type: "text",
+              x: 5,
+              y: 1,
+              w: 3,
+              h: 1,
+              text: "Allow",
+              allowOverlap: true,
+              style: { color: "EEEEEE" },
+            },
+          ]),
+        ]),
+      ),
+    );
+    expect(
+      report.diagnostics.filter(
+        (item) => item.code === "text.contrast-minimum",
+      ),
+    ).toHaveLength(1);
   });
 });

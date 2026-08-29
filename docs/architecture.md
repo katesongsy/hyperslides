@@ -1,30 +1,40 @@
 # Architecture
 
-HyperSlides preserves HyperFrames' most useful product invariant: **the source is the project**. It replaces the video-specific HTML timeline with a presentation-native intermediate representation so exports stay editable.
+HyperSlides preserves the invariant that **the project folder is the source**. The CLI, Studio, checker, and PPTX exporter share versioned JSON and native editable output.
 
 ## Package boundaries
 
 ```text
-@hyperslides/core  → schemas, typed operations, diagnostics, project store
-@hyperslides/pptx  → PptxGenJS adapter and OOXML verification
-hyperslides CLI    → init/check/export and local preview API
-Studio             → React client consuming core types and the preview API
+@hyperslides/core  → schemas, migrations, resolver, operations, diagnostics, Node store
+@hyperslides/pptx  → resolved-snapshot to PPTX adapter and OOXML verification
+hyperslides CLI    → init/check/migrate/export and local preview API
+Studio             → React client consuming the preview API
 ```
 
-`core` owns persisted semantics and never imports PptxGenJS. The PPTX package is a one-way adapter. Studio and export consume the same geometry and styles; neither owns an alternate document model.
+`core` owns persisted semantics and never imports PptxGenJS. `pptx` accepts only resolved snapshots. Studio renders resolved literals while canonical expressions and bindings remain server-side.
 
-## Shared-source transactions
+## Canonical, source, and resolved state
 
-Slides have content-derived revisions. Studio submits runtime-validated operations with the revision it loaded and serializes its saves. The filesystem store serializes writes per slide, reloads the current slide, rejects stale revisions, validates the result, writes a uniquely named temporary JSON file, re-checks the source revision and project-local target, and atomically renames it. A revision conflict reloads current source in Studio instead of leaving a silently divergent canvas. Non-cooperating filesystem writers still cannot participate in a fully atomic cross-process compare-and-swap; file watching and the immediate pre-rename revision check reduce that residual race.
+Readers dispatch by own `schemaVersion`. V1 documents normalize to canonical v2 in memory, but writes to v1 files serialize back to v1 when representable. Only `hyperslides migrate` upgrades persisted files.
 
-The preview API is versioned under `/api/v1`. It serves project/slide reads, revision-checked operations, checks, safe project-local assets, export, and source-change server-sent events.
+Project and slide revisions hash canonical semantic content plus the persisted source version map. Formatting-only edits are invisible to revisions; explicit v1→v2 migration changes revisions and invalidates stale clients.
 
-## Native-object policy
+Resolution applies theme roles, defaults, bindings, and one optional variables override file. The complete resolved snapshot is deep-frozen and is the only input to checks and PPTX export.
 
-Every supported element has an explicit PowerPoint lowering. Text becomes `addText`; shapes become `addShape`; images become `addImage`. Unknown model variants fail schema validation. HyperSlides never silently converts an unsupported slide into a screenshot.
+## Transactions, history, and preflight
 
-After generation, the exporter reopens the PPTX ZIP and verifies required parts, XML syntax, every internal relationship target, slide count, and exact per-slide native text, non-text shape, and image object counts before atomically delivering the output.
+Studio sends batches of validated operations with the source revision it loaded. The server prepares the authoritative write, rejects stale revisions, protects bound leaves, returns inverse operations, and persists through a per-project write queue with symlink/path checks and temporary-file replacement.
 
-## Fidelity boundary
+Undo/redo reuses the same compare-and-swap PATCH path. On conflict or save failure Studio reloads current source and clears history instead of rebasing. The `/api/v1/slides/:id/preflight` endpoint is advisory and performs no write.
 
-Studio is approximate because browser and PowerPoint font metrics differ. OOXML structural verification proves package integrity and native-object signals, not perfect appearance. LibreOffice can be added as a smoke renderer. Microsoft PowerPoint remains the release fidelity oracle, and no such manual fidelity validation is claimed here.
+## Intent and agent context
+
+`hyperslides.intent.json` is a strict v1 workflow companion for brief/progress notes. It is not part of canonical loading, revisions, checks, Studio transactions, or PPTX generation.
+
+The agent context clipboard exports resolved slide data, stable IDs, revisions/source versions, binding paths, capabilities, and diagnostics without absolute project roots, asset bytes, or host URLs.
+
+## Fidelity and accessibility boundaries
+
+Every supported element has explicit native PowerPoint lowering. Export verification proves package integrity and native-object counts, not exact visual fidelity. Microsoft PowerPoint manual review remains required before release claims.
+
+Contrast warnings are deliberately conservative: only opaque, unambiguous text/background cases are checked. Complex backgrounds, images, rotations, rounded masks, transparency, and occlusions require manual visual review.

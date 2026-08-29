@@ -2,27 +2,28 @@
 
 ## New deck
 
-1. Capture the audience, purpose, delivery context, aspect ratio, and desired outcome.
+1. Capture audience, purpose, delivery context, aspect ratio, and desired outcome.
 2. Outline one message per slide before styling.
-3. Scaffold the project with `hyperslides init`.
-4. Read `hyperslides.json` and the generated slide files.
-5. Edit the JSON using `/hyperslides-core` and `/hyperslides-design`.
-6. Run `hyperslides check` during structural iteration.
-7. Open `hyperslides preview` and review the browser Studio.
-8. Run the final check, export the PPTX, and verify the output exists and is non-empty.
-9. For release-quality delivery, open the file in current Microsoft PowerPoint and inspect editability, wrapping, fonts, and repair warnings.
+3. Scaffold with `hyperslides init`. New projects are schema v2 and include a workflow-only `hyperslides.intent.json`.
+4. Read `hyperslides.json`, intent notes if useful, and the generated slide files.
+5. Edit source JSON with `/hyperslides-core` and visual design with `/hyperslides-design`.
+6. Run `hyperslides check --strict` during structural iteration.
+7. Open `hyperslides preview` for Studio review, undo/redo-capable visual edits, and agent context copy.
+8. Export one PPTX with `hyperslides export`; use `--variables <file>` for a single variables override file.
+9. For release-quality delivery, open the file in current Microsoft PowerPoint and inspect editability, wrapping, fonts, contrast, and repair warnings.
 
 ## Existing project
 
-1. Read the manifest and every slide reference involved in the request.
-2. Preserve source order, IDs, units, and theme tokens.
-3. Make the smallest source edit that satisfies the request.
-4. Run checks and review any new warnings.
-5. Re-export only after the source passes.
+1. Read the manifest and every involved slide reference before editing.
+2. Preserve source order, IDs, units, theme roles, and variables unless the user requests structural change.
+3. V1 projects can be read and compatible writes preserve v1. Run `hyperslides migrate <directory>` only when an explicit v2 upgrade is needed.
+4. Use advisory preflight or Studio binding paths before changing bound fields; bound leaves are read-only through operations.
+5. Run checks and review warnings; conservative contrast warnings do not replace manual visual review.
+6. Re-export only after source passes.
 
 ## Stop and clarify when
 
-- The user expects an existing arbitrary PPTX to be imported or round-tripped.
-- The requested design requires unsupported charts, tables, groups, animations, or slide masters.
+- The user expects arbitrary PPTX import or binary round-trip.
+- The requested design requires deferred charts, tables, groups, animations, masters, template registry, interactive fragments, branches, conditionals, or matrix export.
 - Brand fonts or assets are required but unavailable.
 - The requested density cannot fit legibly in the chosen aspect ratio.

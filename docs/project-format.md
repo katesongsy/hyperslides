@@ -1,41 +1,93 @@
-# Project format v1
+# Project format
 
-A project contains `hyperslides.json`, slide JSON files, assets, and renders. All source objects use `schemaVersion: 1` and reject unknown fields.
+Schema v2 is the current authoring format. HyperSlides also reads schema v1 and preserves v1 files on compatible edits; run `hyperslides migrate <directory>` for an explicit v2 upgrade.
 
-## Manifest
+## Folder shape
 
-The manifest defines a stable deck `id`, display `title`, slide dimensions in inches, default fonts and colors, and the ordered list of slide references. Slide sources and assets are project-relative paths; absolute paths and `..` traversal are rejected.
+```text
+my-deck/
+├── hyperslides.json
+├── hyperslides.intent.json   optional workflow-only companion
+├── slides/
+├── assets/
+└── renders/
+```
+
+`hyperslides.intent.json` stores brief/progress notes only. It is not canonical deck state and does not affect revisions, checks, or export.
+
+## Manifest v2
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "demo",
   "title": "Demo",
   "layout": { "width": 13.333, "height": 7.5 },
   "theme": {
     "fonts": { "heading": "Aptos Display", "body": "Aptos" },
-    "colors": { "background": "F4F1EA", "text": "171717", "accent": "6558D3" }
+    "colors": {
+      "background": "F4F1EA",
+      "surface": "FFFFFF",
+      "text": "171717",
+      "mutedText": "515151",
+      "accent": "6558D3"
+    }
   },
+  "variables": {},
   "slides": [{ "id": "title", "source": "slides/title.json" }]
 }
 ```
 
-## Slides and elements
+Fixed roles are `background`, `surface`, `text`, `mutedText`, `accent` and fonts `heading`, `body`. Paths are project-relative and cannot be absolute or contain `..` segments.
 
-Each slide has a stable ID, name, optional background, and ordered `elements`. Array order is back-to-front z-order. All elements have `id`, `type`, `x`, `y`, `w`, and `h`; geometry is in inches.
+## Variables and expressions
 
-Supported variants:
+Declarations are typed (`string`, `number`, `boolean`, `color`, `asset`) and require literal defaults. Override files contain exactly:
 
-- `text`: `text` plus optional `style` (`fontFamily`, `fontSize` in points, six-digit `color`, `bold`, `italic`, alignment, margin).
-- `shape`: `shape` is `rectangle`, `rounded-rectangle`, `ellipse`, or `line`; optional native `fill` and `line` style.
-- `image`: project-relative `src`, `fit` (`contain`, `cover`, or `stretch`), and accessible `alt` text.
+```json
+{ "schemaVersion": 2, "variables": { "headline": "New title" } }
+```
 
-Optional common fields include `rotation`, `opacity`, `locked`, `decorative`, and `allowOverlap`. `opacity` is a number from 0 (transparent) to 1 (opaque) and lowers to native PowerPoint text transparency, shape fill/line transparency, line transparency, or picture transparency as applicable. Mark intentionally layered backgrounds decorative or set `allowOverlap` to suppress overlap warnings.
+Bindings use `{ "variable": "name" }`; theme roles use `{ "role": "accent" }`. Bindings are allowed only at presentation leaves such as text, geometry values, text style, shape fill/line, image source, alt text, and common booleans. IDs, slide order/source, layout, element types, shape enums, image fit, and output multiplicity are never bindable.
 
-## Diagnostics
+## Slide v2
 
-Checks return stable records with `code`, `severity`, `message`, and optional file, slide, element, bounds, and fix hint. Initial codes cover duplicate manifest references, duplicate slide-document and element IDs, reference/document ID mismatches, out-of-bounds elements, overlap, small text, missing image assets, and missing alt text. Manifest reference IDs—not malformed document IDs—own source paths and revisions.
+```json
+{
+  "schemaVersion": 2,
+  "id": "title",
+  "name": "Title",
+  "background": { "color": { "role": "background" } },
+  "elements": [
+    {
+      "id": "headline",
+      "type": "text",
+      "x": 0.8,
+      "y": 1.2,
+      "w": 8.8,
+      "h": 1.2,
+      "text": "A clear point",
+      "style": {
+        "fontFamily": { "role": "heading" },
+        "fontSize": 34,
+        "color": { "role": "text" },
+        "bold": true
+      }
+    }
+  ]
+}
+```
 
-## Evolution
+Supported elements are native `text`, `shape` (`rectangle`, `rounded-rectangle`, `ellipse`, `line`), and `image` (`contain`, `cover`, `stretch`) with project-relative `.png`, `.jpg`, `.jpeg`, or `.svg` sources. Coordinates and dimensions are PowerPoint inches; font sizes are points; element order is z-order.
 
-`schemaVersion` is mandatory. Future versions require explicit migrations; persisted projects will not inherit PptxGenJS option types or silently reinterpret fields.
+## Compatibility and revisions
+
+- Fully v1 and mixed literal projects load, check, and export.
+- Compatible edits preserve each file's current source version.
+- V2-only roles, bindings, non-empty variables, or variables-file export require a fully v2 project and otherwise return `schema.migration-required`.
+- Revisions include semantic content and persisted source versions; explicit migration changes revisions.
+- Future schema versions fail explicitly.
+
+## Static schemas
+
+Static artifacts are shipped under `packages/core/schemas`: project/slide v1, project/slide v2, variables v2, and intent v1. Published consumers can import them from `@hyperslides/core/schemas/<file>.schema.json`. Runtime Zod schemas are authoritative; the JSON Schemas are maintained without adding a separate validator dependency.

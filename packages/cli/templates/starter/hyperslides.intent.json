@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "deckId": "starter-deck",
+  "brief": {
+    "audience": null,
+    "objective": "Introduce HyperSlides as an editable deck workflow.",
+    "tone": "clear and practical"
+  },
+  "progress": {
+    "status": "drafting",
+    "percent": 50,
+    "notes": "Workflow-only planning state; not used for revisions, checks, or export."
+  },
+  "slides": [
+    {
+      "id": "title",
+      "status": "ready",
+      "notes": "Opening promise and positioning."
+    },
+    {
+      "id": "principles",
+      "status": "review",
+      "notes": "Validate wording against current feature scope."
+    }
+  ]
+}

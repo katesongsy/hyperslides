@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hyperslides.dev/schemas/slide-v2.schema.json",
+  "title": "HyperSlides slide v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "name", "elements"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "id": { "$ref": "#/$defs/id" },
+    "name": { "type": "string", "minLength": 1 },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color"],
+      "properties": { "color": { "$ref": "#/$defs/colorExpression" } }
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/text" },
+          { "$ref": "#/$defs/shape" },
+          { "$ref": "#/$defs/image" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$" },
+    "color": { "type": "string", "pattern": "^[0-9A-Fa-f]{6}$" },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "not": { "pattern": "(^[\\\\/]|(^|[\\\\/])\\.\\.([\\\\/]|$)|^[A-Za-z]:)" }
+    },
+    "imagePath": {
+      "allOf": [
+        { "$ref": "#/$defs/path" },
+        { "pattern": "\\.(?:[Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg]|[Ss][Vv][Gg])$" }
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variable"],
+      "properties": { "variable": { "$ref": "#/$defs/id" } }
+    },
+    "colorRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role"],
+      "properties": {
+        "role": {
+          "enum": ["background", "surface", "text", "mutedText", "accent"]
+        }
+      }
+    },
+    "fontRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role"],
+      "properties": { "role": { "enum": ["heading", "body"] } }
+    },
+    "numberExpression": {
+      "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/binding" }]
+    },
+    "positiveNumberExpression": {
+      "oneOf": [
+        { "type": "number", "exclusiveMinimum": 0 },
+        { "$ref": "#/$defs/binding" }
+      ]
+    },
+    "nonnegativeNumberExpression": {
+      "oneOf": [
+        { "type": "number", "minimum": 0 },
+        { "$ref": "#/$defs/binding" }
+      ]
+    },
+    "opacityExpression": {
+      "oneOf": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "$ref": "#/$defs/binding" }
+      ]
+    },
+    "booleanExpression": {
+      "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/binding" }]
+    },
+    "stringExpression": {
+      "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/binding" }]
+    },
+    "colorExpression": {
+      "oneOf": [
+        { "$ref": "#/$defs/color" },
+        { "$ref": "#/$defs/colorRole" },
+        { "$ref": "#/$defs/binding" }
+      ]
+    },
+    "fontExpression": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "$ref": "#/$defs/fontRole" },
+        { "$ref": "#/$defs/binding" }
+      ]
+    },
+    "assetExpression": {
+      "oneOf": [{ "$ref": "#/$defs/imagePath" }, { "$ref": "#/$defs/binding" }]
+    },
+    "commonProperties": {
+      "id": { "$ref": "#/$defs/id" },
+      "x": { "$ref": "#/$defs/numberExpression" },
+      "y": { "$ref": "#/$defs/numberExpression" },
+      "w": { "$ref": "#/$defs/positiveNumberExpression" },
+      "h": { "$ref": "#/$defs/positiveNumberExpression" },
+      "rotation": { "$ref": "#/$defs/numberExpression" },
+      "opacity": { "$ref": "#/$defs/opacityExpression" },
+      "locked": { "$ref": "#/$defs/booleanExpression" },
+      "decorative": { "$ref": "#/$defs/booleanExpression" },
+      "allowOverlap": { "$ref": "#/$defs/booleanExpression" }
+    },
+    "textStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fontFamily": { "$ref": "#/$defs/fontExpression" },
+        "fontSize": {
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0, "maximum": 400 },
+            { "$ref": "#/$defs/binding" }
+          ]
+        },
+        "color": { "$ref": "#/$defs/colorExpression" },
+        "bold": { "$ref": "#/$defs/booleanExpression" },
+        "italic": { "$ref": "#/$defs/booleanExpression" },
+        "align": { "enum": ["left", "center", "right"] },
+        "verticalAlign": { "enum": ["top", "middle", "bottom"] },
+        "margin": { "$ref": "#/$defs/nonnegativeNumberExpression" }
+      }
+    },
+    "lineStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": { "$ref": "#/$defs/colorExpression" },
+        "width": { "$ref": "#/$defs/nonnegativeNumberExpression" }
+      }
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "x", "y", "w", "h", "text"],
+      "properties": {
+        "type": { "const": "text" },
+        "text": { "$ref": "#/$defs/stringExpression" },
+        "style": { "$ref": "#/$defs/textStyle" },
+        "id": { "$ref": "#/$defs/commonProperties/id" },
+        "x": { "$ref": "#/$defs/commonProperties/x" },
+        "y": { "$ref": "#/$defs/commonProperties/y" },
+        "w": { "$ref": "#/$defs/commonProperties/w" },
+        "h": { "$ref": "#/$defs/commonProperties/h" },
+        "rotation": { "$ref": "#/$defs/commonProperties/rotation" },
+        "opacity": { "$ref": "#/$defs/commonProperties/opacity" },
+        "locked": { "$ref": "#/$defs/commonProperties/locked" },
+        "decorative": {
+          "$ref": "#/$defs/commonProperties/decorative"
+        },
+        "allowOverlap": {
+          "$ref": "#/$defs/commonProperties/allowOverlap"
+        }
+      }
+    },
+    "shape": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "x", "y", "w", "h", "shape"],
+      "properties": {
+        "type": { "const": "shape" },
+        "shape": {
+          "enum": ["rectangle", "rounded-rectangle", "ellipse", "line"]
+        },
+        "fill": { "$ref": "#/$defs/colorExpression" },
+        "line": { "$ref": "#/$defs/lineStyle" },
+        "id": { "$ref": "#/$defs/commonProperties/id" },
+        "x": { "$ref": "#/$defs/commonProperties/x" },
+        "y": { "$ref": "#/$defs/commonProperties/y" },
+        "w": { "$ref": "#/$defs/commonProperties/w" },
+        "h": { "$ref": "#/$defs/commonProperties/h" },
+        "rotation": { "$ref": "#/$defs/commonProperties/rotation" },
+        "opacity": { "$ref": "#/$defs/commonProperties/opacity" },
+        "locked": { "$ref": "#/$defs/commonProperties/locked" },
+        "decorative": {
+          "$ref": "#/$defs/commonProperties/decorative"
+        },
+        "allowOverlap": {
+          "$ref": "#/$defs/commonProperties/allowOverlap"
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "x", "y", "w", "h", "src"],
+      "properties": {
+        "type": { "const": "image" },
+        "src": { "$ref": "#/$defs/assetExpression" },
+        "fit": {
+          "enum": ["contain", "cover", "stretch"],
+          "default": "contain"
+        },
+        "alt": { "$ref": "#/$defs/stringExpression" },
+        "id": { "$ref": "#/$defs/commonProperties/id" },
+        "x": { "$ref": "#/$defs/commonProperties/x" },
+        "y": { "$ref": "#/$defs/commonProperties/y" },
+        "w": { "$ref": "#/$defs/commonProperties/w" },
+        "h": { "$ref": "#/$defs/commonProperties/h" },
+        "rotation": { "$ref": "#/$defs/commonProperties/rotation" },
+        "opacity": { "$ref": "#/$defs/commonProperties/opacity" },
+        "locked": { "$ref": "#/$defs/commonProperties/locked" },
+        "decorative": {
+          "$ref": "#/$defs/commonProperties/decorative"
+        },
+        "allowOverlap": {
+          "$ref": "#/$defs/commonProperties/allowOverlap"
+        }
+      }
+    }
+  }
+}

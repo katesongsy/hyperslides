@@ -1,29 +1,25 @@
-import type { DeckManifest, SlideDocument, SlideElement } from "./schema.js";
+import { contrastRatio, minimumTextContrast } from "./contrast.js";
 import {
   summarizeDiagnostics,
   type CheckReport,
   type Diagnostic,
 } from "./diagnostics.js";
-
-export interface CheckableSlideEntry {
-  referenceId: string;
-  source: string;
-  slide: SlideDocument;
-}
-
-export interface CheckableProject {
-  root: string;
-  manifest: DeckManifest;
-  slides: SlideDocument[];
-  slideEntries?: CheckableSlideEntry[];
-  slideSources: Record<string, string>;
-}
+import { isSupportedImagePath, type Bounds } from "./schema-shared.js";
+import type {
+  ResolvedProjectSnapshot,
+  ResolvedProjectSlideEntry,
+} from "./snapshot.js";
+import type { ResolvedSlideElement, ResolvedTextElement } from "./schema-v2.js";
 
 export interface CheckOptions {
   assetExists?: (projectRelativePath: string) => boolean | Promise<boolean>;
 }
 
-function overlaps(a: SlideElement, b: SlideElement): boolean {
+function boundsOf(element: ResolvedSlideElement): Bounds {
+  return { x: element.x, y: element.y, w: element.w, h: element.h };
+}
+
+function overlaps(a: ResolvedSlideElement, b: ResolvedSlideElement): boolean {
   if (a.type === "shape" && a.shape === "line") return false;
   if (b.type === "shape" && b.shape === "line") return false;
   return (
@@ -31,8 +27,85 @@ function overlaps(a: SlideElement, b: SlideElement): boolean {
   );
 }
 
+function contains(container: Bounds, item: Bounds): boolean {
+  return (
+    container.x <= item.x &&
+    container.y <= item.y &&
+    container.x + container.w >= item.x + item.w &&
+    container.y + container.h >= item.y + item.h
+  );
+}
+
+function provableBackgroundColor(
+  elements: readonly ResolvedSlideElement[],
+  text: ResolvedTextElement,
+  index: number,
+  slideBackground: string,
+): string | undefined {
+  for (const higher of elements.slice(index + 1)) {
+    if (overlaps(text, higher)) return undefined;
+  }
+
+  let background = slideBackground;
+  let ambiguous = false;
+  for (let candidateIndex = 0; candidateIndex < index; candidateIndex++) {
+    const candidate = elements[candidateIndex]!;
+    if (!overlaps(text, candidate)) continue;
+    if (
+      candidate.type === "shape" &&
+      candidate.shape === "rectangle" &&
+      candidate.rotation === 0 &&
+      candidate.opacity === 1 &&
+      candidate.fill &&
+      contains(boundsOf(candidate), boundsOf(text)) &&
+      (candidate.line.width === 0 || candidate.line.color === candidate.fill)
+    ) {
+      background = candidate.fill;
+      ambiguous = false;
+    } else {
+      ambiguous = true;
+    }
+  }
+  return ambiguous ? undefined : background;
+}
+
+function addContrastDiagnostic(
+  diagnostics: Diagnostic[],
+  entry: ResolvedProjectSlideEntry,
+  slideElements: readonly ResolvedSlideElement[],
+  slideBackground: string,
+  element: ResolvedTextElement,
+  index: number,
+): void {
+  if (element.decorative || element.rotation !== 0 || element.opacity !== 1)
+    return;
+  const background = provableBackgroundColor(
+    slideElements,
+    element,
+    index,
+    slideBackground,
+  );
+  if (!background) return;
+  const ratio = contrastRatio(element.style.color, background);
+  const minimum = minimumTextContrast(
+    element.style.fontSize,
+    element.style.bold,
+  );
+  if (ratio < minimum)
+    diagnostics.push({
+      code: "text.contrast-minimum",
+      severity: "warning",
+      message: `Text contrast ${ratio.toFixed(2)}:1 is below ${minimum.toFixed(1)}:1`,
+      filePath: entry.source,
+      slideId: entry.referenceId,
+      elementId: element.id,
+      bounds: boundsOf(element),
+      hint: "Increase contrast between the text color and its provable background.",
+    });
+}
+
 export async function checkProject(
-  project: CheckableProject,
+  project: ResolvedProjectSnapshot,
   options: CheckOptions = {},
 ): Promise<CheckReport> {
   const diagnostics: Diagnostic[] = [];
@@ -48,16 +121,8 @@ export async function checkProject(
     slideRefIds.add(ref.id);
   }
 
-  const entries: CheckableSlideEntry[] =
-    project.slideEntries ??
-    project.manifest.slides.map((ref, index) => ({
-      referenceId: ref.id,
-      source: ref.source,
-      slide: project.slides[index]!,
-    }));
   const documentIds = new Set<string>();
-
-  for (const entry of entries) {
+  for (const entry of project.slideEntries) {
     const slide = entry.slide;
     const filePath = entry.source;
     const slideId = entry.referenceId;
@@ -80,8 +145,8 @@ export async function checkProject(
     documentIds.add(slide.id);
 
     const ids = new Set<string>();
-    for (const element of slide.elements) {
-      const bounds = { x: element.x, y: element.y, w: element.w, h: element.h };
+    for (const [index, element] of slide.elements.entries()) {
+      const bounds = boundsOf(element);
       if (ids.has(element.id))
         diagnostics.push({
           code: "element.id-duplicate",
@@ -110,16 +175,26 @@ export async function checkProject(
           hint: "Move or resize the element inside the slide.",
         });
       }
-      if (element.type === "text" && (element.style?.fontSize ?? 18) < 12)
-        diagnostics.push({
-          code: "text.minimum-font-size",
-          severity: "warning",
-          message: "Text is smaller than 12pt",
-          filePath,
-          slideId,
-          elementId: element.id,
-          bounds,
-        });
+      if (element.type === "text") {
+        if (element.style.fontSize < 12)
+          diagnostics.push({
+            code: "text.minimum-font-size",
+            severity: "warning",
+            message: "Text is smaller than 12pt",
+            filePath,
+            slideId,
+            elementId: element.id,
+            bounds,
+          });
+        addContrastDiagnostic(
+          diagnostics,
+          entry,
+          slide.elements,
+          slide.background.color,
+          element,
+          index,
+        );
+      }
       if (element.type === "image") {
         if (!element.alt?.trim() && !element.decorative)
           diagnostics.push({
@@ -131,7 +206,20 @@ export async function checkProject(
             elementId: element.id,
             bounds,
           });
-        if (options.assetExists && !(await options.assetExists(element.src)))
+        if (!isSupportedImagePath(element.src))
+          diagnostics.push({
+            code: "image.format-unsupported",
+            severity: "error",
+            message: `Unsupported image format: ${element.src}. Supported formats are PNG, JPEG, and SVG.`,
+            filePath,
+            slideId,
+            elementId: element.id,
+            bounds,
+          });
+        else if (
+          options.assetExists &&
+          !(await options.assetExists(element.src))
+        )
           diagnostics.push({
             code: "image.asset-missing",
             severity: "error",
@@ -162,7 +250,7 @@ export async function checkProject(
           filePath,
           slideId,
           elementId: b.id,
-          bounds: { x: b.x, y: b.y, w: b.w, h: b.h },
+          bounds: boundsOf(b),
           hint: "Set allowOverlap when the overlap is intentional.",
         });
       }
