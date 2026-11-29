@@ -177,11 +177,9 @@ it("exports a self-contained slideshow with navigation and print structure", asy
 it("embeds HyperFrames and GSAP for deterministic animated cue playback", async () => {
   const { root, project } = await exportedFixture();
   const animated = structuredClone(project);
-  (
-    animated.slides[0]! as (typeof animated.slides)[0] & {
-      animations: unknown[];
-    }
-  ).animations = [
+  const animations: NonNullable<
+    (typeof animated.slides)[number]["animations"]
+  > = [
     {
       id: "title-enter",
       target: "title",
@@ -198,6 +196,11 @@ it("embeds HyperFrames and GSAP for deterministic animated cue playback", async 
       effect: "scale-in",
     },
   ];
+  (
+    animated.slides[0]! as (typeof animated.slides)[0] & {
+      animations: unknown[];
+    }
+  ).animations = animations;
   const file = join(root, "animated.html");
   const result = await exportProject(resolveProject(animated), file);
   const html = await readFile(file, "utf8");

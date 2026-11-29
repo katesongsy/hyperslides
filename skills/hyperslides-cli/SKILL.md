@@ -16,7 +16,7 @@ Read [the command reference](references/command-reference.md) before running a c
 Use the project's documented wrapper when one exists.
 
 - Inside the HyperSlides monorepo: `npm run cli -- <command>`.
-- After the npm CLI is published: `npx hyperslides <command>`.
+- After the npm CLI is published: `npx @hyperslides/cli <command>`.
 
 Do not claim the npm CLI is currently available as a standalone public package. Agent Skills installation is independent from npm CLI publication.
 

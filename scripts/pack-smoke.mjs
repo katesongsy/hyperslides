@@ -147,7 +147,7 @@ async function main() {
     for (const workspace of [
       "@hyperslides/core",
       "@hyperslides/html",
-      "hyperslides",
+      "@hyperslides/cli",
     ]) {
       const { stdout } = await run(npm, [
         "pack",
@@ -162,7 +162,7 @@ async function main() {
 
     const corePack = packs.find((pack) => pack.name === "@hyperslides/core");
     const htmlPack = packs.find((pack) => pack.name === "@hyperslides/html");
-    const cliPack = packs.find((pack) => pack.name === "hyperslides");
+    const cliPack = packs.find((pack) => pack.name === "@hyperslides/cli");
     if (!corePack || !htmlPack || !cliPack)
       throw new Error("Did not pack all expected workspaces");
 

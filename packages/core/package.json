@@ -3,6 +3,15 @@
   "version": "0.1.1",
   "type": "module",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/katesongsy/hyperslides.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/katesongsy/hyperslides#readme",
+  "bugs": {
+    "url": "https://github.com/katesongsy/hyperslides/issues"
+  },
   "engines": {
     "node": ">=20"
   },
@@ -35,6 +44,6 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   }
 }
