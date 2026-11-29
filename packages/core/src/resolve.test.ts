@@ -38,6 +38,15 @@ const slide: SlideDocumentV2 = {
   id: "one",
   name: "One",
   background: { color: { role: "surface" } },
+  animations: [
+    {
+      id: "title-enter",
+      target: "title",
+      cue: 0,
+      effect: "fade-up",
+      duration: { variable: "size" },
+    },
+  ],
   elements: [
     {
       id: "title",
@@ -115,6 +124,17 @@ it("parses declaration-aware overrides and resolves every variable type", () => 
   expect(resolved.slides[0]!.elements[1]).toMatchObject({
     src: "assets/override.png",
   });
+  expect(resolved.slides[0]!.animations).toEqual([
+    {
+      id: "title-enter",
+      target: "title",
+      cue: 0,
+      effect: "fade-up",
+      duration: 30,
+      delay: 0,
+      ease: "power2.out",
+    },
+  ]);
   expect(JSON.stringify(resolved.slides)).not.toContain("variable");
   expect(JSON.stringify(resolved.slides)).not.toContain("role");
 });

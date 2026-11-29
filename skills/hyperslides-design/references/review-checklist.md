@@ -24,9 +24,9 @@
 - Contrast is sufficient; treat automated contrast as conservative and manually review complex backgrounds.
 - Accent color is used deliberately rather than everywhere.
 
-## Editability and accessibility
+## Maintainability and accessibility
 
-- Text and simple diagrams use native objects.
+- Text and simple diagrams use browser-native elements.
 - Images have useful alt text or are marked decorative.
 - No slide is silently flattened into a screenshot.
 - Unsupported features, template registry needs, or interactive fragment/branch behavior are disclosed rather than simulated invisibly.
@@ -35,6 +35,7 @@
 
 - `check` passes, with warnings reviewed.
 - Studio has been used for visual inspection.
-- The exported PPTX exists and is non-empty.
-- OOXML verification passed.
-- A release-quality deck has been opened in current PowerPoint and checked for repair prompts, missing fonts, wrapping differences, and native editability.
+- The exported `.html` exists, is non-empty, and opens directly without network access.
+- Only one slide is visible; controls, keyboard navigation, touch swipe, fullscreen, and slide counter work.
+- Slides preserve their aspect ratio across target viewport sizes and print one slide per page.
+- Current target browsers have been checked for fonts, wrapping, images, accessibility labels, and browser-specific rendering differences.

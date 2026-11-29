@@ -38,6 +38,8 @@ async function fixture() {
         },
         variables: {
           headline: { type: "string", default: "Default" },
+          motionDuration: { type: "number", default: 0.6 },
+          motionDelay: { type: "number", default: 0.1 },
           unusedSecret: { type: "string", default: "UNUSED_SECRET" },
         },
         slides: [{ id: "one", source: "slides/one.json" }],
@@ -54,6 +56,22 @@ async function fixture() {
         id: "one",
         name: "One",
         background: { color: { role: "background" } },
+        animations: [
+          {
+            id: "title-enter",
+            target: "title",
+            cue: 0,
+            effect: "fade-up",
+            duration: { variable: "motionDuration" },
+          },
+          {
+            id: "title-emphasis",
+            target: "title",
+            cue: 1,
+            effect: "scale-in",
+            delay: { variable: "motionDelay" },
+          },
+        ],
         elements: [
           {
             id: "title",
@@ -113,6 +131,40 @@ describe("preview server API", () => {
     expect(slide.body.sourceRevision).toBe(slide.body.revision);
     expect(slide.body.sourceVersion).toBe(2);
     expect(slide.body.bindingPaths).toContain("elements[0].text");
+    expect(slide.body.bindingPaths).toContain("animations[0].duration");
+  });
+
+  it("patches one animation effect without losing records or timing bindings", async () => {
+    const root = await fixture();
+    server = await startPreviewServer(root, "127.0.0.1", 0);
+    const before = await json(`${server.url}/api/v1/slides/one`);
+    const patched = await json(`${server.url}/api/v1/slides/one`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        expectedRevision: before.body.sourceRevision,
+        operations: [
+          {
+            type: "set-animation-effect",
+            animationId: "title-enter",
+            effect: "slide-left",
+          },
+        ],
+      }),
+    });
+    expect(patched.response.status).toBe(200);
+    const source = JSON.parse(
+      await readFile(join(root, "slides/one.json"), "utf8"),
+    );
+    expect(source.animations).toHaveLength(2);
+    expect(source.animations[0]).toMatchObject({
+      id: "title-enter",
+      effect: "slide-left",
+      duration: { variable: "motionDuration" },
+    });
+    expect(source.animations[1]).toMatchObject({
+      id: "title-emphasis",
+      delay: { variable: "motionDelay" },
+    });
   });
 
   it("preflights without writing and keeps authoritative PATCH revision checks", async () => {

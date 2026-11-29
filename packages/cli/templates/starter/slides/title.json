@@ -3,6 +3,30 @@
   "id": "title",
   "name": "Title",
   "background": { "color": { "role": "background" } },
+  "animations": [
+    {
+      "id": "eyebrow-enter",
+      "target": "eyebrow",
+      "cue": 0,
+      "effect": "fade-in",
+      "duration": 0.35
+    },
+    {
+      "id": "headline-enter",
+      "target": "headline",
+      "cue": 0,
+      "effect": "fade-up",
+      "duration": 0.55,
+      "ease": "power3.out"
+    },
+    {
+      "id": "subhead-enter",
+      "target": "subhead",
+      "cue": 1,
+      "effect": "fade-up",
+      "duration": 0.45
+    }
+  ],
   "elements": [
     {
       "id": "eyebrow",
@@ -41,7 +65,7 @@
       "y": 4.05,
       "w": 6.7,
       "h": 0.85,
-      "text": "One source for agents, Studio, checks, and native PowerPoint export.",
+      "text": "One source for agents, Studio, checks, and offline HTML export.",
       "style": { "fontSize": 20, "color": { "role": "mutedText" } }
     },
     {

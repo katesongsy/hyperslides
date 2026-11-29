@@ -30,6 +30,7 @@ const slide: ResolvedSlideDocument = {
   id: "one",
   name: "One",
   background: { color: "FFFFFF" },
+  animations: [],
   elements: [
     {
       id: "image-1",

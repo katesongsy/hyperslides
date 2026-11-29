@@ -1,8 +1,10 @@
 import { z, ZodError } from "zod";
 import { boundsSchema, idSchema, type Bounds } from "./schema-shared.js";
 import {
+  animationEffectSchema,
   colorExpressionSchema,
   shapeLineV2Schema,
+  slideAnimationV2Schema,
   slideElementV2Schema,
   slideV2Schema,
   textStyleV2Schema,
@@ -19,6 +21,28 @@ const shapeStyleSchema = z
   .strict();
 
 export const slideOperationSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("add-animation"),
+      animation: slideAnimationV2Schema,
+      index: z.number().int().nonnegative().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("remove-animation"),
+      animationId: idSchema,
+      expectedAnimation: slideAnimationV2Schema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("set-animation-effect"),
+      animationId: idSchema,
+      effect: animationEffectSchema,
+      expectedEffect: animationEffectSchema.optional(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("set-element-bounds"),
@@ -100,6 +124,8 @@ export type SlideOperationIssueCode =
   | "operation.invalid"
   | "element.not-found"
   | "element.duplicate-id"
+  | "animation.not-found"
+  | "animation.duplicate-id"
   | "element.type-mismatch"
   | "slide.invalid-result"
   | "binding.read-only"
@@ -139,6 +165,9 @@ export const slideOperationCapabilities = {
   schemaVersion: 1,
   maxBatchSize: 500,
   operationTypes: [
+    "add-animation",
+    "remove-animation",
+    "set-animation-effect",
     "set-element-bounds",
     "set-text",
     "patch-text-style",
@@ -189,6 +218,28 @@ function findElement(
       `Element id is ambiguous: ${id}`,
       operationIndex,
       id,
+    );
+  return matches[0]!;
+}
+
+function findAnimation(
+  slide: SlideDocumentV2,
+  id: string,
+  operationIndex: number,
+): {
+  animation: NonNullable<SlideDocumentV2["animations"]>[number];
+  index: number;
+} {
+  const matches = (slide.animations ?? [])
+    .map((animation, index) => ({ animation, index }))
+    .filter(({ animation }) => animation.id === id);
+  if (matches.length === 0)
+    fail("animation.not-found", `Animation not found: ${id}`, operationIndex);
+  if (matches.length > 1)
+    fail(
+      "animation.duplicate-id",
+      `Animation id is ambiguous: ${id}`,
+      operationIndex,
     );
   return matches[0]!;
 }
@@ -301,6 +352,81 @@ function applyPreparedOperation(
   operationIndex: number,
 ): { slide: SlideDocumentV2; inverse: SlideOperation } {
   const next = structuredClone(before);
+  if (operation.type === "add-animation") {
+    if (
+      (next.animations ?? []).some((item) => item.id === operation.animation.id)
+    )
+      fail(
+        "animation.duplicate-id",
+        `Duplicate animation id: ${operation.animation.id}`,
+        operationIndex,
+      );
+    const animations = (next.animations ??= []);
+    const index = Math.min(
+      operation.index ?? animations.length,
+      animations.length,
+    );
+    animations.splice(index, 0, structuredClone(operation.animation));
+    return {
+      slide: validateResult(next, operationIndex),
+      inverse: {
+        type: "remove-animation",
+        animationId: operation.animation.id,
+        expectedAnimation: structuredClone(operation.animation),
+      },
+    };
+  }
+  if (operation.type === "remove-animation") {
+    const { animation, index } = findAnimation(
+      next,
+      operation.animationId,
+      operationIndex,
+    );
+    if (operation.expectedAnimation !== undefined)
+      assertExpectedCurrent(
+        animation,
+        operation.expectedAnimation,
+        operationIndex,
+        animation.id,
+        "animation",
+      );
+    next.animations!.splice(index, 1);
+    if (next.animations!.length === 0) delete next.animations;
+    return {
+      slide: validateResult(next, operationIndex),
+      inverse: {
+        type: "add-animation",
+        animation: structuredClone(animation),
+        index,
+      },
+    };
+  }
+  if (operation.type === "set-animation-effect") {
+    const { animation } = findAnimation(
+      next,
+      operation.animationId,
+      operationIndex,
+    );
+    if (operation.expectedEffect !== undefined)
+      assertExpectedCurrent(
+        animation.effect,
+        operation.expectedEffect,
+        operationIndex,
+        animation.id,
+        "animation effect",
+      );
+    const previousEffect = animation.effect;
+    animation.effect = operation.effect;
+    return {
+      slide: validateResult(next, operationIndex),
+      inverse: {
+        type: "set-animation-effect",
+        animationId: animation.id,
+        effect: previousEffect,
+        expectedEffect: operation.effect,
+      },
+    };
+  }
   if (operation.type === "add-element") {
     if (next.elements.some((item) => item.id === operation.element.id))
       fail(

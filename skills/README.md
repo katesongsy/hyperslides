@@ -4,8 +4,8 @@
 
 | Skill                | Purpose                                                    |
 | -------------------- | ---------------------------------------------------------- |
-| `hyperslides`        | Entry router for editable PPTX work                        |
-| `hyperslides-core`   | Canonical JSON model, safe edits, checks, and editability  |
+| `hyperslides`        | Entry router for self-contained browser slide decks        |
+| `hyperslides-core`   | Canonical JSON model, safe edits, checks, and lowering     |
 | `hyperslides-cli`    | Init, check, preview, export, and verification loop        |
 | `hyperslides-design` | Story, hierarchy, layout, visual design, and accessibility |
 

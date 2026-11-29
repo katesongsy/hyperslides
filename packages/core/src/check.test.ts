@@ -90,6 +90,33 @@ it("reports bounds, overlap, text size, and missing assets on resolved snapshots
   );
 });
 
+it("reports duplicate animation ids and missing targets", async () => {
+  const source: SlideDocumentV2 = {
+    ...slide([
+      {
+        id: "title",
+        type: "text",
+        x: 1,
+        y: 1,
+        w: 3,
+        h: 1,
+        text: "Title",
+      },
+    ]),
+    animations: [
+      { id: "enter", target: "title", cue: 0, effect: "fade-in" },
+      { id: "enter", target: "missing", cue: 1, effect: "fade-up" },
+    ],
+  };
+  const report = await checkProject(resolveProject(project([source])));
+  expect(report.diagnostics.map((item) => item.code)).toEqual(
+    expect.arrayContaining([
+      "animation.id-duplicate",
+      "animation.target-missing",
+    ]),
+  );
+});
+
 it("reports unsupported image formats before asset lookup", async () => {
   const source = slide([
     {

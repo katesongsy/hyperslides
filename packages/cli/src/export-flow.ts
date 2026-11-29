@@ -4,7 +4,7 @@ import {
   type ResolvedProjectSnapshot,
 } from "@hyperslides/core";
 import { projectFileExists } from "@hyperslides/core/node";
-import { exportProject, type ExportResult } from "@hyperslides/pptx";
+import { exportProject, type ExportResult } from "@hyperslides/html";
 
 export class CheckedExportError extends Error {
   readonly code = "export.check-failed";

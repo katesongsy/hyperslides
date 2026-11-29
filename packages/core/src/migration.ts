@@ -117,7 +117,7 @@ function containsExpression(value: unknown): boolean {
 }
 
 export function slideUsesV2OnlyFeatures(slide: SlideDocumentV2): boolean {
-  return containsExpression(slide);
+  return (slide.animations?.length ?? 0) > 0 || containsExpression(slide);
 }
 
 export function manifestUsesV2OnlyFeatures(manifest: DeckManifestV2): boolean {
@@ -128,9 +128,10 @@ export function slideV2ToV1(value: SlideDocumentV2): SlideDocumentV1 {
   const source = slideV2Schema.parse(value);
   if (slideUsesV2OnlyFeatures(source))
     throw new SchemaMigrationRequiredError(
-      "Bindings and theme role expressions cannot be written to a v1 slide.",
+      "Animations, bindings, and theme role expressions cannot be written to a v1 slide.",
     );
-  return slideV1Schema.parse({ ...structuredClone(source), schemaVersion: 1 });
+  const { animations: _animations, ...compatible } = structuredClone(source);
+  return slideV1Schema.parse({ ...compatible, schemaVersion: 1 });
 }
 
 export function manifestV2ToV1(value: DeckManifestV2): DeckManifestV1 {

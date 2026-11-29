@@ -11,12 +11,12 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build -w @hyperslides/core && npm run build -w @hyperslides/pptx && npm run build -w @hyperslides/studio && npm run build -w hyperslides",
-    "typecheck": "npm run build -w @hyperslides/core && npm run typecheck -w @hyperslides/core && npm run build -w @hyperslides/pptx && npm run typecheck -w @hyperslides/pptx && npm run typecheck -w @hyperslides/studio && npm run typecheck -w hyperslides",
+    "build": "npm run build -w @hyperslides/core && npm run build -w @hyperslides/html && npm run build -w @hyperslides/studio && npm run build -w hyperslides",
+    "typecheck": "npm run build -w @hyperslides/core && npm run typecheck -w @hyperslides/core && npm run build -w @hyperslides/html && npm run typecheck -w @hyperslides/html && npm run typecheck -w @hyperslides/studio && npm run typecheck -w hyperslides",
     "test": "npm run build && vitest run && npm run test:skills",
     "test:pack": "node scripts/pack-smoke.mjs",
     "audit:production": "node scripts/audit-production.mjs",
-    "release:check": "npm run format:check && npm run typecheck && npm test && npm run test:pack && npm run audit:production && npm publish --dry-run -w @hyperslides/core && npm publish --dry-run -w @hyperslides/pptx && npm publish --dry-run -w hyperslides",
+    "release:check": "npm run format:check && npm run typecheck && npm test && npm run test:pack && npm run audit:production && npm publish --dry-run -w @hyperslides/core && npm publish --dry-run -w @hyperslides/html && npm publish --dry-run -w hyperslides",
     "test:skills": "node --test scripts/lint-skills.test.mjs",
     "lint:skills": "node scripts/lint-skills.mjs",
     "skills:list": "npx --yes skills add . --list",

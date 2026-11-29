@@ -20,6 +20,9 @@ export const emptyHistory = (): HistoryState => ({ undo: [], redo: [] });
 
 function operationTarget(operation: SlideOperation): string | undefined {
   if (
+    operation.type === "add-animation" ||
+    operation.type === "remove-animation" ||
+    operation.type === "set-animation-effect" ||
     operation.type === "add-element" ||
     operation.type === "remove-element" ||
     operation.type === "reorder-element" ||

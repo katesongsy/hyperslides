@@ -52,9 +52,6 @@ for (const item of blocking) {
   );
 }
 console.error(
-  "Release is blocked until upstream production dependencies remediate the PptxGenJS/image-size advisory chain or an approved dependency change removes the high/critical finding.",
-);
-console.error(
-  "Current mitigation limits accepted image inputs to PNG, JPEG, and SVG before export, but it does not make the production audit clean.",
+  "Release is blocked until production dependencies are updated or an approved dependency change removes every high/critical finding.",
 );
 process.exit(1);

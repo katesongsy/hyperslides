@@ -231,6 +231,28 @@ export async function checkProject(
           });
       }
     }
+    const animationIds = new Set<string>();
+    for (const animation of slide.animations) {
+      if (animationIds.has(animation.id))
+        diagnostics.push({
+          code: "animation.id-duplicate",
+          severity: "error",
+          message: `Duplicate animation id: ${animation.id}`,
+          filePath,
+          slideId,
+        });
+      animationIds.add(animation.id);
+      if (!ids.has(animation.target))
+        diagnostics.push({
+          code: "animation.target-missing",
+          severity: "error",
+          message: `Animation target not found: ${animation.target}`,
+          filePath,
+          slideId,
+          elementId: animation.target,
+          hint: "Set target to an element id on the same slide.",
+        });
+    }
     for (let i = 0; i < slide.elements.length; i++) {
       for (let j = i + 1; j < slide.elements.length; j++) {
         const a = slide.elements[i]!;

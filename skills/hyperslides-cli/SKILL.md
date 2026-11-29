@@ -2,8 +2,8 @@
 name: hyperslides-cli
 description: >
   Use the HyperSlides CLI workflow for scaffolding, validating, visually previewing, and exporting
-  editable PPTX projects. Covers init, check, preview, export, JSON output, strict mode, overwrite
-  behavior, variables, migrate, command resolution in the monorepo, pack smoke, and output verification. Also use for CLI failures.
+  self-contained HTML slideshow projects. Covers init, check, preview, export, JSON output, strict
+  mode, overwrite behavior, variables, migrate, monorepo command resolution, pack smoke, and output verification.
 license: Apache-2.0
 ---
 
@@ -35,13 +35,14 @@ npm run cli -- export my-deck
 4. **Preview** in Studio for visual edits and review. Keep the process alive until review is finished.
 5. **Migrate explicitly** with `hyperslides migrate` before using v2-only variables or bindings on old projects.
 6. **Check again**, then export. Export already blocks checker errors.
-7. **Verify** the output exists, is non-empty, and reports successful OOXML verification.
-8. For a release-quality claim, open the file in current Microsoft PowerPoint. The CLI does not prove pixel fidelity or absence of application-specific repair warnings.
+7. **Verify** the `.html` output exists, is non-empty, and reports `selfContained: true` in JSON mode.
+8. For a release-quality claim, open the file directly and offline in current target browsers; test navigation, fullscreen, layout, and print output.
 
 ## Failure rules
 
 - Do not export through checker errors.
 - Do not use `--overwrite` unless replacement is intended.
+- Export paths must end in `.html`.
 - A revision conflict means another writer changed the slide. Reload; never force stale state over the source.
-- Preview is not an import path for arbitrary PPTX files.
-- Do not hand-edit OOXML to bypass a model or checker limitation.
+- Preview is not an import path for arbitrary HTML files.
+- Do not hand-edit a generated deck as a substitute for changing source JSON.

@@ -117,7 +117,7 @@
       "y": 2.7,
       "w": 2.1,
       "h": 1.7,
-      "text": "04\nPowerPoint\n\nNative, editable output",
+      "text": "04\nBrowser-ready\n\nOne offline HTML file",
       "style": { "fontSize": 18, "bold": true, "color": "FFFFFF" },
       "allowOverlap": true
     },

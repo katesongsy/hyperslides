@@ -1,6 +1,6 @@
 import { access } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { extname, resolve } from "node:path";
 import { Command } from "commander";
 import openBrowser from "open";
 import {
@@ -185,7 +185,7 @@ async function assertCanWriteOutput(
 export function createProgram(): Command {
   const program = new Command()
     .name("hyperslides")
-    .description("Create native, editable PPTX decks from shared JSON source")
+    .description("Create portable HTML slide decks from shared JSON source")
     .version(packageJson.version);
 
   program
@@ -252,8 +252,13 @@ export function createProgram(): Command {
         );
         const output = resolve(
           options.output ??
-            resolve(project.root, "renders", `${project.manifest.id}.pptx`),
+            resolve(project.root, "renders", `${project.manifest.id}.html`),
         );
+        if (extname(output).toLowerCase() !== ".html")
+          throw new CliCommandError(
+            "export.invalid-output-extension",
+            `HTML export output must use the .html extension: ${output}`,
+          );
         await assertCanWriteOutput(output, options.overwrite);
         const data = await runCheckedExport(resolved, output, {
           assetExists: (path) => projectFileExists(project.root, path),

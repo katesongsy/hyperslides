@@ -25,11 +25,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/copy-studio.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepack": "npm run build -w @hyperslides/core && npm run build -w @hyperslides/pptx && npm run build -w @hyperslides/studio && npm run build"
+    "prepack": "npm run build -w @hyperslides/core && npm run build -w @hyperslides/html && npm run build -w @hyperslides/studio && npm run build"
   },
   "dependencies": {
     "@hyperslides/core": "0.1.1",
-    "@hyperslides/pptx": "0.1.1",
+    "@hyperslides/html": "0.1.1",
     "chokidar": "^4.0.3",
     "commander": "^14.0.0",
     "express": "^5.1.0",

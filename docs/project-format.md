@@ -78,13 +78,31 @@ Bindings use `{ "variable": "name" }`; theme roles use `{ "role": "accent" }`. B
 }
 ```
 
-Supported elements are native `text`, `shape` (`rectangle`, `rounded-rectangle`, `ellipse`, `line`), and `image` (`contain`, `cover`, `stretch`) with project-relative `.png`, `.jpg`, `.jpeg`, or `.svg` sources. Coordinates and dimensions are PowerPoint inches; font sizes are points; element order is z-order.
+Supported elements are browser-native `text`, `shape` (`rectangle`, `rounded-rectangle`, `ellipse`, `line`), and `image` (`contain`, `cover`, `stretch`) with project-relative `.png`, `.jpg`, `.jpeg`, or `.svg` sources. Coordinates and dimensions are inches; font sizes are points; element order is z-order.
+
+Slides may declare strict, ordered animation cues:
+
+```json
+"animations": [
+  {
+    "id": "headline-enter",
+    "target": "headline",
+    "cue": 0,
+    "effect": "fade-up",
+    "duration": 0.6,
+    "delay": 0.1,
+    "ease": "power3.out"
+  }
+]
+```
+
+Effects are `fade-in`, `fade-up`, `fade-down`, `slide-left`, `slide-right`, and `scale-in`. Eases are `none`, `power1.out`, `power2.out`, `power3.out`, and `back.out(1.7)`. `duration` and `delay` accept number-variable bindings; all other animation fields are literals. Animations sharing a cue run sequentially in source order and pause at the cue hold. Arbitrary selectors, GSAP properties, callbacks, and JavaScript are rejected.
 
 ## Compatibility and revisions
 
 - Fully v1 and mixed literal projects load, check, and export.
 - Compatible edits preserve each file's current source version.
-- V2-only roles, bindings, non-empty variables, or variables-file export require a fully v2 project and otherwise return `schema.migration-required`.
+- V2-only animations, roles, bindings, non-empty variables, or variables-file export require a fully v2 project and otherwise return `schema.migration-required`.
 - Revisions include semantic content and persisted source versions; explicit migration changes revisions.
 - Future schema versions fail explicitly.
 

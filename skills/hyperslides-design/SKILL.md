@@ -3,7 +3,7 @@ name: hyperslides-design
 description: >
   Use when planning or visually refining a HyperSlides presentation: audience, purpose, narrative,
   slide sequence, hierarchy, grid, spacing, typography, color, density, imagery, accessibility, and
-  Studio review. Guidance is constrained to the native editable elements supported by HyperSlides.
+  Studio review. Guidance is constrained to the browser-native elements supported by HyperSlides.
 license: Apache-2.0
 ---
 
@@ -21,7 +21,7 @@ Plan the communication before decorating slides. Use [the review checklist](refe
 
 ## Compose with current primitives
 
-Use native text, rectangles, rounded rectangles, ellipses, lines, and images. Build simple diagrams from these primitives when they remain clear and editable. If the design truly requires charts, tables, groups, animations, masters, or arbitrary PPTX template import, surface the unsupported requirement instead of faking it with a screenshot.
+Use text, rectangles, rounded rectangles, ellipses, lines, images, and the supported declarative entrance-animation presets. Build simple diagrams from these primitives when they remain clear and maintainable. If the design truly requires charts, tables, groups, arbitrary animation scripts, or arbitrary template import, surface the unsupported requirement instead of faking it with a screenshot.
 
 ## Visual system
 
@@ -34,14 +34,14 @@ Use native text, rectangles, rounded rectangles, ellipses, lines, and images. Bu
 - Use theme fonts and colors for deck-wide decisions; reserve inline overrides for real exceptions.
 - Keep slide density appropriate for presentation viewing, not document reading.
 
-## Editability and accessibility
+## Maintainability and accessibility
 
-- Prefer native text and shapes over image-based labels or diagrams.
+- Prefer browser-native text and shapes over image-based labels or diagrams.
 - Use images for photographic or externally rendered content, not entire composed slides.
 - Provide useful alt text for meaningful images; mark decorative images explicitly.
 - Mark intended layering with `allowOverlap` and decorative layers with `decorative` so warnings retain signal.
-- Do not infer visual fidelity from the JSON or browser canvas alone.
+- Do not infer final visual fidelity from the JSON or Studio canvas alone.
 
 ## Review in Studio
 
-Use Studio after source structure is valid. Review sequence, hierarchy, clipping, alignment, spacing, and rough wrapping. Save visual edits back to source, run checks, and export again. PowerPoint remains the final authority for fonts, wrapping, and application-specific rendering.
+Use Studio after source structure is valid. Review sequence, hierarchy, clipping, alignment, spacing, and rough wrapping. Save visual edits back to source, run checks, and export again. Open the self-contained export in current target browsers for final font, wrapping, responsive-fit, navigation, fullscreen, and print review.

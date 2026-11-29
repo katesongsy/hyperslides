@@ -12,6 +12,7 @@ import {
   prepareSlideOperations,
   type Bounds,
   type CheckReport,
+  type ResolvedSlideAnimation,
   type ResolvedSlideDocument,
   type ResolvedSlideElement,
   type SlideOperation,
@@ -30,6 +31,37 @@ import { parseNumericDraft } from "./inspectorDrafts.js";
 import { shortcutFromKeyboardEvent } from "./keyboard.js";
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
+
+export function animationEffectOperation(
+  slide: ResolvedSlideDocument,
+  elementId: string,
+  effect: ResolvedSlideAnimation["effect"] | "none",
+): SlideOperation | null {
+  const current = slide.animations.find((item) => item.target === elementId);
+  if (current)
+    return effect === "none"
+      ? { type: "remove-animation", animationId: current.id }
+      : {
+          type: "set-animation-effect",
+          animationId: current.id,
+          effect,
+        };
+  if (effect === "none") return null;
+  const usedIds = new Set(slide.animations.map((item) => item.id));
+  let animationId = `${elementId}-enter`;
+  for (let suffix = 2; usedIds.has(animationId); suffix++)
+    animationId = `${elementId}-enter-${suffix}`;
+  return {
+    type: "add-animation",
+    animation: {
+      id: animationId,
+      target: elementId,
+      cue: 0,
+      effect,
+    },
+  };
+}
+
 const encodeAssetPath = (path: string) =>
   path
     .split("/")
@@ -384,6 +416,10 @@ export function App() {
 
   const selected = useMemo(
     () => slide?.elements.find((item) => item.id === selectedId),
+    [slide, selectedId],
+  );
+  const selectedAnimation = useMemo(
+    () => slide?.animations.find((item) => item.target === selectedId),
     [slide, selectedId],
   );
 
@@ -808,7 +844,7 @@ export function App() {
                 .finally(() => setBusy(false));
             }}
           >
-            Export PPTX
+            Export HTML
           </button>
         </div>
       </header>
@@ -898,7 +934,7 @@ export function App() {
         {!selected && (
           <div className="empty-state">
             <strong>Select an element</strong>
-            <p>Move, resize, and style native PowerPoint objects.</p>
+            <p>Move, resize, and style browser-native slide elements.</p>
           </div>
         )}
         {selected && (
@@ -1060,6 +1096,33 @@ export function App() {
                 />
               </label>
             )}
+            <label>
+              Entrance animation
+              <select
+                value={selectedAnimation?.effect ?? "none"}
+                onChange={(event) => {
+                  const effect = event.target.value as
+                    ResolvedSlideAnimation["effect"] | "none";
+                  const operation = animationEffectOperation(
+                    slide,
+                    selected.id,
+                    effect,
+                  );
+                  if (operation)
+                    void commit(operation, {
+                      label: "Change entrance animation",
+                    });
+                }}
+              >
+                <option value="none">None</option>
+                <option value="fade-in">Fade in</option>
+                <option value="fade-up">Fade up</option>
+                <option value="fade-down">Fade down</option>
+                <option value="slide-left">Slide left</option>
+                <option value="slide-right">Slide right</option>
+                <option value="scale-in">Scale in</option>
+              </select>
+            </label>
             <div className="row-actions">
               <button
                 onClick={() =>
@@ -1107,7 +1170,7 @@ export function App() {
         )}
         <div className="authority-note">
           <strong>Preview is approximate</strong>
-          <p>PowerPoint is the final layout and font-rendering authority.</p>
+          <p>Review the exported file in target browsers before delivery.</p>
         </div>
       </aside>
     </div>

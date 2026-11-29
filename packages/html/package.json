@@ -1,5 +1,5 @@
 {
-  "name": "@hyperslides/pptx",
+  "name": "@hyperslides/html",
   "version": "0.1.1",
   "type": "module",
   "license": "Apache-2.0",
@@ -29,9 +29,9 @@
     "prepack": "npm run build -w @hyperslides/core && npm run build"
   },
   "dependencies": {
+    "@hyperframes/core": "0.8.36",
+    "@hyperframes/player": "0.8.36",
     "@hyperslides/core": "0.1.1",
-    "fast-xml-parser": "^5.2.5",
-    "jszip": "^3.10.1",
-    "pptxgenjs": "^4.0.1"
+    "gsap": "3.15.0"
   }
 }

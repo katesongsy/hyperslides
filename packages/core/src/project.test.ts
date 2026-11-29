@@ -225,6 +225,34 @@ it("loads v1 as canonical v2 but preserves schemaVersion 1 on representable writ
   expect(persisted.name).toBe("Still V1");
 });
 
+it("keeps empty animation results representable for v1 operations and preflight", async () => {
+  const root = await fixture();
+  const before = await loadProject(root);
+  const operations = [
+    {
+      type: "add-animation",
+      animation: {
+        id: "temporary-enter",
+        target: "title",
+        cue: 0,
+        effect: "fade-in",
+      },
+    },
+    { type: "remove-animation", animationId: "temporary-enter" },
+  ];
+  await expect(
+    preflightOperations(root, "one", operations, before.slideRevisions.one!),
+  ).resolves.toMatchObject({ applicable: true, noOp: true });
+  await expect(
+    applyOperations(root, "one", operations, before.slideRevisions.one!),
+  ).resolves.toMatchObject({ noOp: true });
+  const persisted = JSON.parse(
+    await readFile(join(root, "slides/one.json"), "utf8"),
+  );
+  expect(persisted.schemaVersion).toBe(1);
+  expect(persisted).not.toHaveProperty("animations");
+});
+
 it("rejects non-v1-representable writes and reports migration-required preflight", async () => {
   const root = await fixture();
   const before = await loadProject(root);

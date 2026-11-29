@@ -137,6 +137,52 @@ describe("versioned schemas", () => {
     expect(slideSchema.parse(v2Slide)).toMatchObject({ schemaVersion: 2 });
   });
 
+  it("accepts only strict declarative animation presets", () => {
+    expect(
+      slideSchema.parse({
+        ...v2Slide,
+        animations: [
+          {
+            id: "title-enter",
+            target: "title",
+            cue: 0,
+            effect: "fade-up",
+            duration: { variable: "amount" },
+            ease: "power3.out",
+          },
+        ],
+      }).animations,
+    ).toHaveLength(1);
+    expect(() =>
+      slideSchema.parse({
+        ...v2Slide,
+        animations: [
+          {
+            id: "unsafe",
+            target: "#title",
+            cue: 0,
+            effect: "custom",
+            script: "alert(1)",
+          },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      slideSchema.parse({
+        ...v2Slide,
+        animations: [
+          {
+            id: "bad-duration",
+            target: "title",
+            cue: 0,
+            effect: "fade-in",
+            duration: 0,
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+
   it("rejects strict-object violations, malformed roles, and unsafe paths", () => {
     expect(() =>
       deckManifestV1Schema.parse({

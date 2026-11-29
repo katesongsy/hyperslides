@@ -9,8 +9,8 @@
 5. Edit source JSON with `/hyperslides-core` and visual design with `/hyperslides-design`.
 6. Run `hyperslides check --strict` during structural iteration.
 7. Open `hyperslides preview` for Studio review, undo/redo-capable visual edits, and agent context copy.
-8. Export one PPTX with `hyperslides export`; use `--variables <file>` for a single variables override file.
-9. For release-quality delivery, open the file in current Microsoft PowerPoint and inspect editability, wrapping, fonts, contrast, and repair warnings.
+8. Export one self-contained file with `hyperslides export`; use `--variables <file>` for a single variables override file.
+9. For release-quality delivery, disconnect networking and open the file directly in current target browsers. Inspect navigation, fullscreen, wrapping, fonts, contrast, image rendering, responsive fitting, and printing.
 
 ## Existing project
 
@@ -23,7 +23,7 @@
 
 ## Stop and clarify when
 
-- The user expects arbitrary PPTX import or binary round-trip.
-- The requested design requires deferred charts, tables, groups, animations, masters, template registry, interactive fragments, branches, conditionals, or matrix export.
+- The user expects arbitrary generated-deck import or round-trip editing of HTML.
+- The requested design requires deferred charts, tables, groups, arbitrary animation scripts, template registry, interactive branches, conditionals, or matrix export.
 - Brand fonts or assets are required but unavailable.
 - The requested density cannot fit legibly in the chosen aspect ratio.

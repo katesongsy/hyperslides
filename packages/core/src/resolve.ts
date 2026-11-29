@@ -324,6 +324,28 @@ function resolveSlide(
           }),
     };
   });
+  const animations = (slide.animations ?? []).map((animation, index) => {
+    const path = `slide ${slide.id}.animations[${index}]`;
+    return {
+      id: animation.id,
+      target: animation.target,
+      cue: animation.cue,
+      effect: animation.effect,
+      duration: scalar<number>(
+        animation.duration ?? 0.6,
+        "number",
+        context,
+        `${path}.duration`,
+      ),
+      delay: scalar<number>(
+        animation.delay ?? 0,
+        "number",
+        context,
+        `${path}.delay`,
+      ),
+      ease: animation.ease ?? "power2.out",
+    };
+  });
   try {
     return resolvedSlideV2Schema.parse({
       schemaVersion: 2,
@@ -337,6 +359,7 @@ function resolveSlide(
         ),
       },
       elements,
+      animations,
     });
   } catch (error) {
     throw new ProjectResolutionError(

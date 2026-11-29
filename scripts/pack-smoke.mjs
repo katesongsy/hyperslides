@@ -88,15 +88,45 @@ function assertSchemaReferences(schema, label) {
       throw new Error(`${label} has unresolved JSON Pointer ${ref}`);
 }
 
-async function assertPptxContainsText(file, text) {
-  const { default: JSZip } = await import("jszip");
-  const zip = await JSZip.loadAsync(await readFile(file));
-  for (const path of Object.keys(zip.files)) {
-    if (!/^ppt\/slides\/slide\d+\.xml$/.test(path)) continue;
-    const xml = await zip.file(path).async("string");
-    if (xml.includes(text)) return;
+function embeddedCompositions(html) {
+  const startMarker = "const compositions=";
+  const endMarker = ";const player=document";
+  const start = html.lastIndexOf(startMarker);
+  const end = html.indexOf(endMarker, start);
+  if (start < 0 || end < 0)
+    throw new Error("generated HTML did not embed compositions");
+  return JSON.parse(html.slice(start + startMarker.length, end));
+}
+
+async function assertHtmlContainsText(file, text) {
+  const html = await readFile(file, "utf8");
+  if (!html.includes(text))
+    throw new Error(`${file} did not contain ${text} in generated HTML`);
+  const markup = html.replace(
+    /<script>[\s\S]*?<\/script>/gi,
+    "<script></script>",
+  );
+  if (/<(?:link|script)\b[^>]+(?:src|href)=/i.test(markup))
+    throw new Error(`${file} referenced an external script or stylesheet`);
+  if (
+    !html.includes("<hyperframes-player") ||
+    !html.includes("gsap.timeline({paused:true})")
+  )
+    throw new Error(`${file} did not embed the HyperFrames GSAP runtime`);
+  if (!html.includes("player.iframeElement.srcdoc=compositions[current].html"))
+    throw new Error(`${file} did not bypass the player's CDN srcdoc injector`);
+  if (html.includes('player.setAttribute("srcdoc",compositions[current].html)'))
+    throw new Error(`${file} still invokes the player's CDN srcdoc injector`);
+  for (const composition of embeddedCompositions(html)) {
+    if (!/__hyperframes\s*=/.test(composition.html))
+      throw new Error(`${file} composition did not inline the core runtime`);
+    const compositionMarkup = composition.html.replace(
+      /<script>[\s\S]*?<\/script>/gi,
+      "<script></script>",
+    );
+    if (/<(?:link|script)\b[^>]+(?:src|href)=/i.test(compositionMarkup))
+      throw new Error(`${file} composition references an external resource`);
   }
-  throw new Error(`${file} did not contain ${text} in generated slide OOXML`);
 }
 
 async function runCli(bin, args, cwd) {
@@ -106,7 +136,7 @@ async function runCli(bin, args, cwd) {
 async function requireNonempty(file) {
   const info = await stat(file);
   if (!info.isFile() || info.size <= 1024)
-    throw new Error(`Expected non-empty PPTX output at ${file}`);
+    throw new Error(`Expected non-empty HTML output at ${file}`);
 }
 
 async function main() {
@@ -116,7 +146,7 @@ async function main() {
     const packs = [];
     for (const workspace of [
       "@hyperslides/core",
-      "@hyperslides/pptx",
+      "@hyperslides/html",
       "hyperslides",
     ]) {
       const { stdout } = await run(npm, [
@@ -131,9 +161,9 @@ async function main() {
     }
 
     const corePack = packs.find((pack) => pack.name === "@hyperslides/core");
-    const pptxPack = packs.find((pack) => pack.name === "@hyperslides/pptx");
+    const htmlPack = packs.find((pack) => pack.name === "@hyperslides/html");
     const cliPack = packs.find((pack) => pack.name === "hyperslides");
-    if (!corePack || !pptxPack || !cliPack)
+    if (!corePack || !htmlPack || !cliPack)
       throw new Error("Did not pack all expected workspaces");
 
     assertContents(
@@ -153,7 +183,7 @@ async function main() {
       ["src/", ".tsbuildinfo", ".map", ".test.", "tsconfig.json"],
     );
     assertContents(
-      pptxPack,
+      htmlPack,
       ["dist/index.js", "README.md", "LICENSE"],
       ["src/", ".tsbuildinfo", ".map", ".test.", "tsconfig.json"],
     );
@@ -236,9 +266,13 @@ async function main() {
     if (initEnvelope.data.intent !== "hyperslides.intent.json")
       throw new Error("init JSON did not report intent file");
     await runCli(bin, ["check", project, "--strict", "--json"], consumer);
-    const defaultPptx = join(project, "renders", "pack-smoke.pptx");
+    const defaultHtml = join(project, "renders", "pack-smoke.html");
     await runCli(bin, ["export", project, "--json"], consumer);
-    await requireNonempty(defaultPptx);
+    await requireNonempty(defaultHtml);
+    await assertHtmlContainsText(
+      defaultHtml,
+      "A presentation that stays editable",
+    );
 
     const manifestPath = join(project, "hyperslides.json");
     const slidePath = join(project, "slides", "title.json");
@@ -259,7 +293,7 @@ async function main() {
       variablesFile,
       `${JSON.stringify({ schemaVersion: 2, variables: { headline: "Override Smoke" } }, null, 2)}\n`,
     );
-    const overridePptx = join(project, "renders", "override.pptx");
+    const overrideHtml = join(project, "renders", "override.html");
     await runCli(
       bin,
       [
@@ -268,13 +302,13 @@ async function main() {
         "--variables",
         variablesFile,
         "-o",
-        overridePptx,
+        overrideHtml,
         "--json",
       ],
       consumer,
     );
-    await requireNonempty(overridePptx);
-    await assertPptxContainsText(overridePptx, "Override Smoke");
+    await requireNonempty(overrideHtml);
+    await assertHtmlContainsText(overrideHtml, "Override Smoke");
 
     await run(
       node,

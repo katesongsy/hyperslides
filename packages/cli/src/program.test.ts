@@ -91,4 +91,60 @@ describe("CLI program milestone 2 commands", () => {
     expect(output.ok).toBe(true);
     expect(output.data).toEqual({ errors: 0, warnings: 0 });
   });
+
+  it("exports HTML by default and requires overwrite for an existing output", async () => {
+    const root = await v1Fixture();
+    await createProgram().parseAsync([
+      "node",
+      "hyperslides",
+      "export",
+      root,
+      "--json",
+    ]);
+    const first = JSON.parse(String(log.mock.calls[0]![0]));
+    const outputFile = join(root, "renders", "deck.html");
+    expect(first.ok).toBe(true);
+    expect(first.data.outputFile).toBe(outputFile);
+    expect(await readFile(outputFile, "utf8")).toMatch(/^<!doctype html>/);
+
+    log.mockClear();
+    await createProgram().parseAsync([
+      "node",
+      "hyperslides",
+      "export",
+      root,
+      "--json",
+    ]);
+    const existing = JSON.parse(String(log.mock.calls[0]![0]));
+    expect(existing.ok).toBe(false);
+    expect(existing.error.code).toBe("export.output-exists");
+
+    process.exitCode = undefined;
+    log.mockClear();
+    await createProgram().parseAsync([
+      "node",
+      "hyperslides",
+      "export",
+      root,
+      "--overwrite",
+      "--json",
+    ]);
+    expect(JSON.parse(String(log.mock.calls[0]![0])).ok).toBe(true);
+  });
+
+  it("rejects a non-HTML export output path", async () => {
+    const root = await v1Fixture();
+    await createProgram().parseAsync([
+      "node",
+      "hyperslides",
+      "export",
+      root,
+      "--output",
+      join(root, "deck.pdf"),
+      "--json",
+    ]);
+    const output = JSON.parse(String(log.mock.calls[0]![0]));
+    expect(output.ok).toBe(false);
+    expect(output.error.code).toBe("export.invalid-output-extension");
+  });
 });

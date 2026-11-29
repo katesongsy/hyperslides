@@ -173,6 +173,37 @@ export const slideElementV2Schema = z.discriminatedUnion("type", [
   imageElementV2Schema,
 ]);
 
+export const animationEffectSchema = z.enum([
+  "fade-in",
+  "fade-up",
+  "fade-down",
+  "slide-left",
+  "slide-right",
+  "scale-in",
+]);
+export const animationEaseSchema = z.enum([
+  "none",
+  "power1.out",
+  "power2.out",
+  "power3.out",
+  "back.out(1.7)",
+]);
+export const slideAnimationV2Schema = z
+  .object({
+    id: idSchema,
+    target: idSchema,
+    cue: z.number().int().nonnegative().max(1000),
+    effect: animationEffectSchema,
+    duration: numberExpressionSchema(
+      z.number().finite().min(0.01).max(60),
+    ).optional(),
+    delay: numberExpressionSchema(
+      z.number().finite().min(0).max(60),
+    ).optional(),
+    ease: animationEaseSchema.optional(),
+  })
+  .strict();
+
 export const slideV2Schema = z
   .object({
     schemaVersion: z.literal(2),
@@ -180,6 +211,7 @@ export const slideV2Schema = z
     name: z.string().min(1),
     background: z.object({ color: colorExpressionSchema }).strict().optional(),
     elements: z.array(slideElementV2Schema),
+    animations: z.array(slideAnimationV2Schema).optional(),
   })
   .strict();
 
@@ -277,6 +309,17 @@ export const resolvedSlideElementSchema = z.discriminatedUnion("type", [
   resolvedShapeElementSchema,
   resolvedImageElementSchema,
 ]);
+export const resolvedSlideAnimationSchema = z
+  .object({
+    id: idSchema,
+    target: idSchema,
+    cue: z.number().int().nonnegative().max(1000),
+    effect: animationEffectSchema,
+    duration: z.number().finite().min(0.01).max(60),
+    delay: z.number().finite().min(0).max(60),
+    ease: animationEaseSchema,
+  })
+  .strict();
 export const resolvedSlideV2Schema = z
   .object({
     schemaVersion: z.literal(2),
@@ -284,6 +327,7 @@ export const resolvedSlideV2Schema = z
     name: z.string().min(1),
     background: z.object({ color: hexColorSchema }).strict(),
     elements: z.array(resolvedSlideElementSchema),
+    animations: z.array(resolvedSlideAnimationSchema),
   })
   .strict();
 
@@ -297,6 +341,10 @@ export type FontExpression = z.infer<typeof fontExpressionSchema>;
 export type DeckManifestV2 = z.infer<typeof deckManifestV2Schema>;
 export type SlideDocumentV2 = z.infer<typeof slideV2Schema>;
 export type SlideElementV2 = z.infer<typeof slideElementV2Schema>;
+export type SlideAnimationV2 = z.infer<typeof slideAnimationV2Schema>;
+export type ResolvedSlideAnimation = z.infer<
+  typeof resolvedSlideAnimationSchema
+>;
 export type TextElementV2 = z.infer<typeof textElementV2Schema>;
 export type ShapeElementV2 = z.infer<typeof shapeElementV2Schema>;
 export type ImageElementV2 = z.infer<typeof imageElementV2Schema>;

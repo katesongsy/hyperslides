@@ -1,8 +1,8 @@
 # HyperSlides
 
-**Write structured slides. Edit visually. Export native PowerPoint.**
+**Write structured slides. Edit visually. Present anywhere in a web browser.**
 
-HyperSlides is an agent-friendly, local-first toolkit for decks. A project folder is the source of truth for the CLI, Studio, checks, and PPTX export. Text, shapes, and images export as native PowerPoint objects.
+HyperSlides is an agent-friendly, local-first toolkit for decks. A project folder is the source of truth for the CLI, Studio, checks, and HTML export. Export produces one self-contained, offline `.html` file with all styles, scripts, slide markup, and image bytes embedded.
 
 ## Quick start
 
@@ -15,7 +15,9 @@ npm run cli -- export demo-deck
 npm run cli -- preview demo-deck --no-open
 ```
 
-`init` creates schema v2 project files plus `hyperslides.intent.json`. The intent file is workflow-only: edits or deletion do not affect project loading, revisions, checks, or PPTX export.
+Open `demo-deck/renders/demo-deck.html` directly in a modern browser. Right/Down and Page Down advance animation cues before advancing slides; Left/Up and Page Up rewind cues before slides. Space pauses or resumes the active animation, and Home/End jump to deck bounds. The fullscreen button starts browser presentation mode. Printing creates one slide per page.
+
+`init` creates schema v2 project files plus `hyperslides.intent.json`. The intent file is workflow-only: edits or deletion do not affect project loading, revisions, checks, or HTML export.
 
 The CLI package is not published yet. Use checkout commands or `npm run test:pack` until exact-version registry smoke testing succeeds.
 
@@ -27,7 +29,7 @@ my-deck/
 ├── hyperslides.intent.json   optional workflow intent/progress companion
 ├── slides/                   one versioned JSON document per slide
 ├── assets/                   project-relative images
-└── renders/                  generated PPTX files
+└── renders/                  generated self-contained HTML files
 ```
 
 Current authoring is schema v2. HyperSlides still reads v1 projects and preserves v1 on compatible writes; only `hyperslides migrate <directory>` upgrades persisted files. Revisions hash canonical content plus the persisted source version, so explicit migration changes revisions while formatting-only edits do not.
@@ -39,7 +41,7 @@ npm run cli -- check demo-deck --variables overrides.json
 npm run cli -- export demo-deck --variables overrides.json
 ```
 
-Override files are strict `{ "schemaVersion": 2, "variables": { ... } }` maps. Variables and roles are resolved to a recursively frozen snapshot before checks or PPTX export. Variables cannot affect IDs, slide order, structure, discriminants, enums, or output multiplicity.
+Override files are strict `{ "schemaVersion": 2, "variables": { ... } }` maps. Variables and roles are resolved to a recursively frozen snapshot before checks or HTML export. Variables cannot affect IDs, slide order, structure, discriminants, enums, or output multiplicity.
 
 ## Studio and safety
 
@@ -47,15 +49,19 @@ Studio saves revision-checked operations and receives authoritative inverse oper
 
 The agent context clipboard contains resolved slide/project data, stable IDs, binding paths, capabilities, and diagnostics. It excludes asset bytes, absolute roots, host URLs, and binary content.
 
+Exports use escaped markup and CSS values, a restrictive Content Security Policy, and inline `data:` image URLs. SVG assets containing active content or external references are rejected. Exported decks require no network or local server.
+
 ## Checks and accessibility
 
 Checks cover identity, bounds, overlap, small text, missing assets, missing alt text, and conservative text contrast warnings. Contrast is reported only when the background is statically provable; image/complex/occluded cases still require manual visual review.
 
+Exported slides use semantic regions, expose the current slide state to assistive technology, include accessible controls and image alternatives, and preserve the deck aspect ratio at different viewport sizes.
+
 ## Supported and deferred
 
-Supported: native text boxes; rectangles, rounded rectangles, ellipses, lines; PNG/JPEG/SVG images; local React Studio; strict schemas; explicit migration; single-variant variables-file export; native OOXML verification.
+Supported: text boxes; rectangles, rounded rectangles, ellipses, lines; PNG/JPEG/safe SVG images; strict declarative GSAP entrance animations and cue holds; self-contained offline HTML export powered by the embedded HyperFrames player; keyboard, pointer, touch-swipe, fullscreen, and print presentation controls; local React Studio; strict schemas; explicit migration; single-variant variables-file export.
 
-Deferred: template registry/discovery, interactive fragments/branches, conditional runtime, matrix export, PPTX import/binary round-trip, charts, tables, groups, animations, masters, cloud collaboration, authentication, and automated PowerPoint visual fidelity claims.
+Deferred: template registry/discovery, interactive branches, conditional runtime, matrix export, deck import/round-trip, charts, tables, groups, arbitrary animation scripts, cloud collaboration, authentication, speaker notes, and automated browser visual-fidelity claims.
 
 ## Development and release gates
 
@@ -68,6 +74,6 @@ npm run audit:production
 npm run release:check
 ```
 
-`release:check` is expected to fail while the known upstream PptxGenJS/image-size production audit finding remains unresolved; do not claim a clean release gate until `npm run audit:production` passes.
+High or critical production dependency findings block release.
 
 See [project format](docs/project-format.md), [architecture](docs/architecture.md), and [release notes](docs/releasing.md).

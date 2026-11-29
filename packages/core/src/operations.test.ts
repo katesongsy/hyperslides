@@ -71,6 +71,64 @@ it("returns exact reverse-order inverses for multi-operation batches", () => {
   ).toEqual(before);
 });
 
+it("edits one animation record without materializing bound timing", () => {
+  const before: SlideDocumentV2 = {
+    ...baseSlide(),
+    animations: [
+      {
+        id: "title-enter",
+        target: "title",
+        cue: 0,
+        effect: "fade-up",
+        duration: { variable: "motionDuration" },
+      },
+      {
+        id: "title-emphasis",
+        target: "title",
+        cue: 1,
+        effect: "scale-in",
+        delay: { variable: "motionDelay" },
+      },
+    ],
+  };
+  const prepared = prepareSlideOperations(before, [
+    {
+      type: "set-animation-effect",
+      animationId: "title-enter",
+      effect: "slide-left",
+    },
+  ]);
+  expect(prepared.slide.animations).toEqual([
+    {
+      ...before.animations![0]!,
+      effect: "slide-left",
+    },
+    before.animations![1],
+  ]);
+  expect(
+    applySlideOperations(prepared.slide, prepared.inverseOperations),
+  ).toEqual(before);
+});
+
+it("adds and removes animation records with exact ordering and inverses", () => {
+  const before = baseSlide();
+  const added = prepareSlideOperations(before, [
+    {
+      type: "add-animation",
+      animation: {
+        id: "title-enter",
+        target: "title",
+        cue: 0,
+        effect: "fade-up",
+      },
+    },
+  ]);
+  expect(added.slide.animations).toHaveLength(1);
+  expect(applySlideOperations(added.slide, added.inverseOperations)).toEqual(
+    before,
+  );
+});
+
 it("detects exact no-op batches", () => {
   const before = baseSlide();
   expect(

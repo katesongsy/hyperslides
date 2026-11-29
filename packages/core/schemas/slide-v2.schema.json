@@ -24,6 +24,10 @@
           { "$ref": "#/$defs/image" }
         ]
       }
+    },
+    "animations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/animation" }
     }
   },
   "$defs": {
@@ -105,6 +109,47 @@
     },
     "assetExpression": {
       "oneOf": [{ "$ref": "#/$defs/imagePath" }, { "$ref": "#/$defs/binding" }]
+    },
+    "animation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "target", "cue", "effect"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "target": { "$ref": "#/$defs/id" },
+        "cue": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "effect": {
+          "enum": [
+            "fade-in",
+            "fade-up",
+            "fade-down",
+            "slide-left",
+            "slide-right",
+            "scale-in"
+          ]
+        },
+        "duration": {
+          "oneOf": [
+            { "type": "number", "minimum": 0.01, "maximum": 60 },
+            { "$ref": "#/$defs/binding" }
+          ]
+        },
+        "delay": {
+          "oneOf": [
+            { "type": "number", "minimum": 0, "maximum": 60 },
+            { "$ref": "#/$defs/binding" }
+          ]
+        },
+        "ease": {
+          "enum": [
+            "none",
+            "power1.out",
+            "power2.out",
+            "power3.out",
+            "back.out(1.7)"
+          ]
+        }
+      }
     },
     "commonProperties": {
       "id": { "$ref": "#/$defs/id" },

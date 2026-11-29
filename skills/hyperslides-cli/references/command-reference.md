@@ -40,8 +40,10 @@ Studio reads resolved literals and writes revision-checked operations. The API e
 hyperslides export [directory] [-o <file>] [--overwrite] [--variables <file>] [--json]
 ```
 
-Default output is `renders/<deck-id>.pptx`. Export resolves once, runs checks and refuses errors, then passes that exact resolved snapshot to PPTX generation. Existing output requires `--overwrite`.
+Default output is `renders/<deck-id>.html`. Custom outputs must use `.html`. Export resolves once, runs checks and refuses errors, then passes that exact resolved snapshot to self-contained HTML generation. Existing output requires `--overwrite`.
+
+The generated file opens directly through `file://` in a modern browser. It embeds all CSS, JavaScript, slide markup, and image bytes, and provides controls for navigation, fullscreen, responsive fitting, touch swipe, and printing one slide per page.
 
 ## Verification boundary
 
-The exporter verifies OOXML package structure and native object counts. It does not run LibreOffice or Microsoft PowerPoint automatically, and does not support template registry, fragments, conditionals, or matrix exports.
+The exporter reports byte size, self-containment, and unique embedded-image count. Tests inspect the generated security, markup, asset, and navigation contracts. They do not prove pixel-identical output in every browser or support template registry, fragments, conditionals, or matrix exports.

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { applyOperations, loadProject } from "@hyperslides/core/node";
 import { checkProject, resolveProject } from "@hyperslides/core";
-import { exportProject } from "@hyperslides/pptx";
+import { exportProject } from "@hyperslides/html";
 import { initProject } from "../../packages/cli/dist/init.js";
 
 it("runs init → edit → check → export", async () => {
@@ -52,9 +52,10 @@ it("runs init → edit → check → export", async () => {
   ).toEqual([]);
   const result = await exportProject(
     resolved,
-    join(root, "renders", "customer-story.pptx"),
+    join(root, "renders", "customer-story.html"),
   );
-  expect(result.verification.valid).toBe(true);
+  expect(result.verification.selfContained).toBe(true);
+  expect(result.verification.byteLength).toBeGreaterThan(1024);
   expect(result.slideCount).toBe(2);
 });
 
@@ -72,8 +73,9 @@ it("runs standard-layout init → check → export without out-of-bounds element
   ).toEqual([]);
   const result = await exportProject(
     resolved,
-    join(root, "renders", "standard-deck.pptx"),
+    join(root, "renders", "standard-deck.html"),
   );
-  expect(result.verification.valid).toBe(true);
+  expect(result.verification.selfContained).toBe(true);
+  expect(result.verification.byteLength).toBeGreaterThan(1024);
   expect(result.slideCount).toBe(2);
 });

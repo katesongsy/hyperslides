@@ -38,6 +38,7 @@ function snapshot(): ResolvedProjectSnapshot {
         name: "One",
         background: { color: "FFFFFF" },
         elements: [],
+        animations: [],
       },
     ],
     slideEntries: [
@@ -50,6 +51,7 @@ function snapshot(): ResolvedProjectSnapshot {
           name: "One",
           background: { color: "FFFFFF" },
           elements: [],
+          animations: [],
         },
       },
     ],
@@ -65,7 +67,7 @@ describe("runCheckedExport", () => {
     const resolved = snapshot();
     let checked: unknown;
     let exported: unknown;
-    const result = await runCheckedExport(resolved, "/tmp/out.pptx", {
+    const result = await runCheckedExport(resolved, "/tmp/out.html", {
       check: async (project) => {
         checked = project;
         return { errors: 0, warnings: 0, diagnostics: [] };
@@ -77,13 +79,10 @@ describe("runCheckedExport", () => {
           slideCount: project.slides.length,
           elementCount: 0,
           verification: {
-            valid: true,
-            slideCount: project.slides.length,
-            textObjectCount: 0,
-            shapeObjectCount: 0,
-            imageObjectCount: 0,
-            relationshipCount: 0,
-            slides: [],
+            byteLength: 1024,
+            selfContained: true,
+            embeddedImageCount: 0,
+            animationRuntime: "none",
           },
         };
       },
@@ -97,7 +96,7 @@ describe("runCheckedExport", () => {
 
   it("does not export when checks have errors", async () => {
     await expect(
-      runCheckedExport(snapshot(), "/tmp/out.pptx", {
+      runCheckedExport(snapshot(), "/tmp/out.html", {
         check: async () => ({
           errors: 1,
           warnings: 0,

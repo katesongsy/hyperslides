@@ -505,7 +505,7 @@ export async function startPreviewServer(
       const safe = project.manifest.id.replace(/[^a-zA-Z0-9_-]/g, "-");
       const result = await runCheckedExport(
         resolved,
-        resolveInside(projectRoot, `renders/${safe}.pptx`),
+        resolveInside(projectRoot, `renders/${safe}.html`),
         {
           assetExists: (path) => assetExists(project.root, path),
         },

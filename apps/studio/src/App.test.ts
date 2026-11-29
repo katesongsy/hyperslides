@@ -1,12 +1,36 @@
 import { describe, expect, it } from "vitest";
 import type { ResolvedSlideDocument } from "@hyperslides/core";
-import { boundElementField, elementHasBoundGeometry } from "./App.js";
+import {
+  animationEffectOperation,
+  boundElementField,
+  elementHasBoundGeometry,
+} from "./App.js";
 
 const slide: ResolvedSlideDocument = {
   schemaVersion: 2,
   id: "one",
   name: "One",
   background: { color: "FFFFFF" },
+  animations: [
+    {
+      id: "title-enter",
+      target: "title",
+      cue: 0,
+      effect: "fade-up",
+      duration: 0.6,
+      delay: 0.1,
+      ease: "power2.out",
+    },
+    {
+      id: "title-emphasis",
+      target: "title",
+      cue: 1,
+      effect: "scale-in",
+      duration: 0.4,
+      delay: 0,
+      ease: "power1.out",
+    },
+  ],
   elements: [
     {
       id: "title",
@@ -34,6 +58,20 @@ const slide: ResolvedSlideDocument = {
     },
   ],
 };
+
+describe("Studio animation operations", () => {
+  it("edits or removes only the first matching record", () => {
+    expect(animationEffectOperation(slide, "title", "slide-left")).toEqual({
+      type: "set-animation-effect",
+      animationId: "title-enter",
+      effect: "slide-left",
+    });
+    expect(animationEffectOperation(slide, "title", "none")).toEqual({
+      type: "remove-animation",
+      animationId: "title-enter",
+    });
+  });
+});
 
 describe("Studio binding guards", () => {
   it("treats any bound geometry leaf as disabling the full bounds operation", () => {
