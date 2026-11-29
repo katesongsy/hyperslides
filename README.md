@@ -6,6 +6,28 @@ HyperSlides is an agent-friendly, local-first toolkit for decks. A project folde
 
 ## Quick start
 
+Install the CLI and run it:
+
+```bash
+npx @hyperslides/cli init demo-deck --name "Demo Deck"
+npx @hyperslides/cli check demo-deck --strict
+npx @hyperslides/cli export demo-deck
+npx @hyperslides/cli preview demo-deck --no-open
+```
+
+Or install it globally, which provides the `hyperslides` command:
+
+```bash
+npm install -g @hyperslides/cli
+hyperslides init demo-deck --name "Demo Deck"
+```
+
+Open `demo-deck/renders/demo-deck.html` directly in a modern browser. Right/Down and Page Down advance animation cues before advancing slides; Left/Up and Page Up rewind cues before slides. Space pauses or resumes the active animation, and Home/End jump to deck bounds. The fullscreen button starts browser presentation mode. Printing creates one slide per page.
+
+`init` creates schema v2 project files plus `hyperslides.intent.json`. The intent file is workflow-only: edits or deletion do not affect project loading, revisions, checks, or HTML export.
+
+### Working on HyperSlides itself
+
 ```bash
 npm install
 npm run build
@@ -15,11 +37,7 @@ npm run cli -- export demo-deck
 npm run cli -- preview demo-deck --no-open
 ```
 
-Open `demo-deck/renders/demo-deck.html` directly in a modern browser. Right/Down and Page Down advance animation cues before advancing slides; Left/Up and Page Up rewind cues before slides. Space pauses or resumes the active animation, and Home/End jump to deck bounds. The fullscreen button starts browser presentation mode. Printing creates one slide per page.
-
-`init` creates schema v2 project files plus `hyperslides.intent.json`. The intent file is workflow-only: edits or deletion do not affect project loading, revisions, checks, or HTML export.
-
-The CLI package is not published yet. Use checkout commands or `npm run test:pack` until exact-version registry smoke testing succeeds.
+The published packages are `@hyperslides/core`, `@hyperslides/html`, and `@hyperslides/cli`; the unscoped `hyperslides` name on npm belongs to an unrelated project. See [release notes](docs/releasing.md) for publication order and smoke-test steps.
 
 ## Project model
 
